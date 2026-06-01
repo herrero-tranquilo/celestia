@@ -166,6 +166,55 @@
   background: rgba(255,255,255,0.12);
 }
 
+.ctrl-group button {
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 4px;
+  color: #99aabb;
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.ctrl-group button:hover:not(:disabled) {
+  border-color: #4488cc;
+  color: #aad4ff;
+}
+
+.ctrl-group button:disabled {
+  color: #556677;
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* ─── 전체화면 버튼 ─────────────────────────────────── */
+.fullscreen-btn {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #99aabb;
+  font-size: 15px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.fullscreen-btn:hover {
+  border-color: #4488cc;
+  color: #aad4ff;
+}
+
 /* ─── 범례 ──────────────────────────────────────────── */
 .legend {
   position: fixed;

@@ -5,6 +5,7 @@ import HUD from '@/widgets/hud';
 import Controls from '@/widgets/controls';
 import TitleBadge from '@/widgets/title-badge';
 import Legend from '@/widgets/legend';
+import FullscreenBtn from '@/widgets/fullscreen-btn';
 import './App.css';
 
 export default function App() {
@@ -52,6 +53,7 @@ export default function App() {
         onGeoTarget={handleGeoTarget}
       />
       <Legend />
+      <FullscreenBtn />
     </div>
   );
 }
