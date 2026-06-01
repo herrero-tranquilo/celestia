@@ -78,8 +78,8 @@ function tleLinesToOrbit(line1, line2) {
   return { inc, raan, phase, speed: n };
 }
 
-// TLE 에포크 "YYDDD.DDDDDDDDD" → J2000.0 기준 경과 초
-function parseTLEEpoch(epochStr) {
+// TLE 에포크 "YYDDD.DDDDDDDDD" → J2000.0 기준 경과 초 (테스트용 내보내기 포함)
+export function parseTLEEpoch(epochStr) {
   const year2d  = parseInt(epochStr.substring(0, 2), 10);
   // GPS 위성은 1980년대 이후 발사 → 57 이상이면 1900년대 (현재까지는 해당 없음, 예외 처리용)
   const year    = year2d >= 57 ? 1900 + year2d : 2000 + year2d;
