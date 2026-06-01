@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { trilaterate3D } from './trilateration.js';
+import { trilaterate3D } from './trilaterate3D.js';
 
 // 수신기에서 각 위성까지의 정확한 유클리드 거리를 계산한다.
 function exactDistances(positions, receiver) {

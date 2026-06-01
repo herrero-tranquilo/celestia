@@ -6,120 +6,12 @@
   <title>GPS Simulator</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #000; overflow: hidden; font-family: 'Courier New', Courier, monospace; color: #ccc; }
-    canvas { display: block; }
-
-    /* ── 위성 신호 패널 ───────────────────────────────────────── */
-    #hud {
-      position: fixed; top: 20px; left: 20px;
-      background: rgba(0,0,0,0.72); border: 1px solid rgba(0,200,255,0.3);
-      border-radius: 6px; padding: 14px 18px; min-width: 340px;
-      backdrop-filter: blur(4px);
-    }
-    #hud h3 { color: #00d4ff; letter-spacing: 3px; font-size: 11px; margin-bottom: 10px; }
-
-    .sat-summary { color: #aaa; font-size: 11px; margin-bottom: 6px; }
-    .sat-row     { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 11px; }
-    .dot         { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-    .elev        { margin-left: auto; color: #555; font-size: 10px; }
-
-    /* ── 위치·오차 표시 ───────────────────────────────────────── */
-    #error-display {
-      margin-top: 10px; padding-top: 10px;
-      border-top: 1px solid rgba(0,200,255,0.2);
-    }
-    .coord-row {
-      display: flex; align-items: baseline; gap: 6px;
-      color: #666; font-size: 10px; margin: 3px 0;
-    }
-    .coord-label { color: #555; flex-shrink: 0; width: 30px; }
-    .coord-val   { color: #ddd; font-size: 11px; white-space: nowrap; }
-    .error-val   { font-size: 15px; font-weight: bold; margin-top: 8px; }
-
-    /* ── 컨트롤 패널 ─────────────────────────────────────────── */
-    #noise-control {
-      position: fixed; bottom: 24px; left: 20px;
-      background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 6px; padding: 12px 18px; font-size: 12px;
-      backdrop-filter: blur(4px);
-    }
-    #noise-control label              { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-    #noise-control label + label      { margin-top: 10px; }
-    #noise-slider, #time-slider       { width: 140px; cursor: pointer; }
-    #noise-slider  { accent-color: #ff6b35; }
-    #time-slider   { accent-color: #00d4ff; }
-    #noise-value   { color: #ff6b35; min-width: 38px; text-align: right; }
-    #time-value {
-      width: 64px; background: rgba(255,255,255,0.08); border: 1px solid rgba(0,212,255,0.35);
-      border-radius: 4px; color: #00d4ff; padding: 3px 5px; font: inherit;
-    }
-    #auto-target { accent-color: #00d4ff; cursor: pointer; }
-
-    /* ── 범례 ─────────────────────────────────────────────────── */
-    #legend {
-      position: fixed; top: 20px; right: 20px;
-      background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 6px; padding: 12px 18px; font-size: 11px;
-      backdrop-filter: blur(4px);
-    }
-    #legend h4   { color: #555; letter-spacing: 2px; margin-bottom: 8px; font-size: 10px; }
-    .leg-row     { display: flex; align-items: center; gap: 8px; margin: 5px 0; color: #aaa; }
-    .leg-dot     { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-    .leg-line    { width: 18px; height: 2px; flex-shrink: 0; }
-    .leg-divider { border-top: 1px solid rgba(255,255,255,0.1); margin: 6px 0; }
-
-    /* ── 타이틀 배지 ──────────────────────────────────────────── */
-    #title-badge {
-      position: fixed; bottom: 24px; right: 20px;
-      color: rgba(255,255,255,0.18); font-size: 10px; letter-spacing: 2px;
-    }
+    body { background: #000; overflow: hidden; }
+    #root { width: 100vw; height: 100vh; }
   </style>
 </head>
 <body>
-
-  <!-- ── 위성 신호 패널 ───────────────────────────────────────── -->
-  <div id="hud">
-    <h3>GPS SIGNAL DATA</h3>
-    <div id="sat-data"></div>
-    <div id="error-display"></div>
-  </div>
-
-  <!-- ── 컨트롤 패널 ──────────────────────────────────────────── -->
-  <div id="noise-control">
-    <label>
-      Pseudorange Noise
-      <input type="range" id="noise-slider" min="0" max="25" value="0" step="0.5" />
-      <span id="noise-value">0</span>&nbsp;km
-    </label>
-    <label>
-      Time Scale &nbsp;&nbsp;&nbsp;
-      <input type="range" id="time-slider" min="1" max="7200" value="1" step="1" />
-      <input type="number" id="time-value" min="1" max="7200" value="1" step="1" />
-      x
-    </label>
-    <label>
-      <input type="checkbox" id="auto-target" checked />
-      Auto target
-    </label>
-  </div>
-
-  <!-- ── 범례 ─────────────────────────────────────────────────── -->
-  <div id="legend">
-    <h4>LEGEND</h4>
-    <div class="leg-row"><div class="leg-dot" style="background:#00ff88"></div>True Position</div>
-    <div class="leg-row"><div class="leg-dot" style="background:#ff3333"></div>Trilateration Estimate</div>
-    <div class="leg-row"><div class="leg-line" style="background:#ffee00"></div>Error Vector</div>
-    <div class="leg-divider"></div>
-    <div class="leg-row"><div class="leg-dot" style="background:#ffdd66"></div>Sun</div>
-    <div class="leg-row"><div class="leg-dot" style="background:#cccccc"></div>Moon</div>
-    <div class="leg-row"><div class="leg-line" style="background:#ffffff; opacity:0.5"></div>Equator</div>
-    <div class="leg-divider"></div>
-    <div class="leg-row" style="color:#555; font-size:10px">Double-click earth to set target</div>
-  </div>
-
-  <!-- ── 타이틀 배지 ───────────────────────────────────────────── -->
-  <div id="title-badge">ELAPSED 0.0s · SIM 0.0s</div>
-
-  <script type="module" src="/src/main.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/app/index.jsx"></script>
 </body>
 </html>

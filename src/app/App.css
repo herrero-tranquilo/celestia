@@ -1,0 +1,193 @@
+/* ─── 레이아웃 ──────────────────────────────────────── */
+.app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ─── 공통 패널 ─────────────────────────────────────── */
+.panel {
+  position: fixed;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 12px 16px;
+  color: #ccc;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* ─── 타이틀 배지 ───────────────────────────────────── */
+.title-badge {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 20px;
+  padding: 6px 20px;
+  color: #aad4ff;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ─── HUD ────────────────────────────────────────────── */
+.hud {
+  top: 16px;
+  left: 16px;
+  min-width: 220px;
+  max-width: 260px;
+}
+
+.sat-summary {
+  color: #88aacc;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 6px;
+}
+
+.sat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-size: 11px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.elev {
+  margin-left: auto;
+  color: #667788;
+}
+
+.error-section {
+  margin-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 8px;
+}
+
+.coord-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.coord-label {
+  color: #556677;
+  font-size: 10px;
+  width: 34px;
+  flex-shrink: 0;
+}
+
+.coord-val {
+  color: #aabbcc;
+  font-size: 11px;
+}
+
+.error-val {
+  font-size: 13px;
+  font-weight: bold;
+  margin-top: 6px;
+}
+
+/* ─── 컨트롤 패널 ───────────────────────────────────── */
+.controls {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 24px;
+  padding: 10px 24px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
+.ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #99aabb;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+}
+
+.ctrl-group label {
+  color: #667788;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.ctrl-group input[type='range'] {
+  width: 90px;
+  accent-color: #4488cc;
+  cursor: pointer;
+}
+
+.ctrl-group input[type='number'] {
+  width: 60px;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 4px;
+  color: #aabbcc;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 2px 6px;
+  text-align: center;
+}
+
+.ctrl-group input[type='checkbox'] {
+  accent-color: #4488cc;
+  cursor: pointer;
+  width: 14px;
+  height: 14px;
+}
+
+.ctrl-sep {
+  width: 1px;
+  height: 24px;
+  background: rgba(255,255,255,0.12);
+}
+
+/* ─── 범례 ──────────────────────────────────────────── */
+.legend {
+  position: fixed;
+  bottom: 24px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: #889aaa;
+  font-family: 'Courier New', monospace;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
