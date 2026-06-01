@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { trilaterate3D } from './trilaterate3D.js';
 
 // 수신기에서 각 위성까지의 정확한 유클리드 거리를 계산한다.
-function exactDistances(positions, receiver) {
-  return positions.map(p => p.distanceTo(receiver));
+function exactDistances(positions: THREE.Vector3[], receiver: THREE.Vector3) {
+  return positions.map((p: THREE.Vector3) => p.distanceTo(receiver));
 }
 
 describe('trilaterate3D', () => {
@@ -37,9 +37,9 @@ describe('trilaterate3D', () => {
     const result = trilaterate3D(positions, exactDistances(positions, receiver));
 
     expect(result).not.toBeNull();
-    expect(result.x).toBeCloseTo(0,   4);
-    expect(result.y).toBeCloseTo(100, 4);
-    expect(result.z).toBeCloseTo(0,   4);
+    expect(result!.x).toBeCloseTo(0,   4);
+    expect(result!.y).toBeCloseTo(100, 4);
+    expect(result!.z).toBeCloseTo(0,   4);
   });
 
   it('위성 4기, 임의 위치(60,70,-50)를 정확히 역산한다', () => {
@@ -53,9 +53,9 @@ describe('trilaterate3D', () => {
     const result = trilaterate3D(positions, exactDistances(positions, receiver));
 
     expect(result).not.toBeNull();
-    expect(result.x).toBeCloseTo(60,  4);
-    expect(result.y).toBeCloseTo(70,  4);
-    expect(result.z).toBeCloseTo(-50, 4);
+    expect(result!.x).toBeCloseTo(60,  4);
+    expect(result!.y).toBeCloseTo(70,  4);
+    expect(result!.z).toBeCloseTo(-50, 4);
   });
 
   it('적도 위치(100,0,0)를 정확히 역산한다', () => {
@@ -69,9 +69,9 @@ describe('trilaterate3D', () => {
     const result = trilaterate3D(positions, exactDistances(positions, receiver));
 
     expect(result).not.toBeNull();
-    expect(result.x).toBeCloseTo(100, 4);
-    expect(result.y).toBeCloseTo(0,   4);
-    expect(result.z).toBeCloseTo(0,   4);
+    expect(result!.x).toBeCloseTo(100, 4);
+    expect(result!.y).toBeCloseTo(0,   4);
+    expect(result!.z).toBeCloseTo(0,   4);
   });
 
   // ── 과잉결정계(overdetermined) ─────────────────────────────
@@ -89,9 +89,9 @@ describe('trilaterate3D', () => {
     const result = trilaterate3D(positions, exactDistances(positions, receiver));
 
     expect(result).not.toBeNull();
-    expect(result.x).toBeCloseTo(30, 3);
-    expect(result.y).toBeCloseTo(80, 3);
-    expect(result.z).toBeCloseTo(40, 3);
+    expect(result!.x).toBeCloseTo(30, 3);
+    expect(result!.y).toBeCloseTo(80, 3);
+    expect(result!.z).toBeCloseTo(40, 3);
   });
 
   it('위성 8기(최소자승) 결과가 기준점에서 1e-3 이내다', () => {
@@ -109,7 +109,7 @@ describe('trilaterate3D', () => {
     const result = trilaterate3D(positions, exactDistances(positions, receiver));
 
     expect(result).not.toBeNull();
-    expect(result.distanceTo(receiver)).toBeLessThan(1e-3);
+    expect(result!.distanceTo(receiver)).toBeLessThan(1e-3);
   });
 
   // ── 노이즈 내성 ────────────────────────────────────────────
@@ -123,13 +123,13 @@ describe('trilaterate3D', () => {
     ];
     const noise = 2;
     // 재현 가능한 결정적 노이즈 사용
-    const distances = exactDistances(positions, receiver).map((d, i) =>
+    const distances = exactDistances(positions, receiver).map((d: number, i: number) =>
       d + noise * (i % 2 === 0 ? 1 : -1),
     );
     const result = trilaterate3D(positions, distances);
 
     expect(result).not.toBeNull();
-    expect(result.distanceTo(receiver)).toBeLessThan(noise * 3);
+    expect(result!.distanceTo(receiver)).toBeLessThan(noise * 3);
   });
 
   // ── 특이 행렬 ──────────────────────────────────────────────

@@ -5,9 +5,18 @@ const NOISE_MAX   = 3;
 const TIME_MIN    = 1;
 const TIME_MAX    = 86400;
 
-export default function Controls({ noiseLevel, timeScale, autoTarget, setNoiseLevel, setTimeScale, setAutoTarget }) {
+interface Props {
+  noiseLevel:    number;
+  timeScale:     number;
+  autoTarget:    boolean;
+  setNoiseLevel: (v: number) => void;
+  setTimeScale:  (v: number) => void;
+  setAutoTarget: (v: boolean) => void;
+}
+
+export default function Controls({ noiseLevel, timeScale, autoTarget, setNoiseLevel, setTimeScale, setAutoTarget }: Props) {
   const noiseKm   = Math.round(noiseLevel * KM_PER_UNIT);
-  const clampTime = (v) => Math.min(Math.max(Math.round(v), TIME_MIN), TIME_MAX);
+  const clampTime = (v: number) => Math.min(Math.max(Math.round(v), TIME_MIN), TIME_MAX);
 
   return (
     <div className="controls">

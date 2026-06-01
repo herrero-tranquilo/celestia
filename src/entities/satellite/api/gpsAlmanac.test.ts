@@ -28,7 +28,7 @@ const SAMPLE_TLE_2LINE = `1 26407U 00040A   26150.58242625  .00000046  00000+0  
 const DEG = Math.PI / 180;
 
 // fetch를 모킹하는 헬퍼
-function mockFetch(body, ok = true, status = 200) {
+function mockFetch(body: string, ok = true, status = 200) {
   vi.stubGlobal('fetch', vi.fn(() =>
     Promise.resolve({ ok, status, text: () => Promise.resolve(body) }),
   ));
@@ -81,13 +81,13 @@ describe('fetchGpsOrbits', () => {
     const orbits = await fetchGpsOrbits();
 
     expect(orbits).not.toBeNull();
-    expect(orbits).toHaveLength(4);
+    expect(orbits!).toHaveLength(4);
   });
 
   it('파싱된 궤도에 inc / raan / phase / speed가 포함된다', async () => {
     mockFetch(SAMPLE_TLE_4);
     const orbits = await fetchGpsOrbits();
-    const first = orbits[0];
+    const first = orbits![0];
 
     expect(first).toHaveProperty('inc');
     expect(first).toHaveProperty('raan');
@@ -99,7 +99,7 @@ describe('fetchGpsOrbits', () => {
     mockFetch(SAMPLE_TLE_4);
     const orbits = await fetchGpsOrbits();
 
-    for (const orbit of orbits) {
+    for (const orbit of orbits!) {
       expect(orbit.inc / DEG).toBeGreaterThan(54);
       expect(orbit.inc / DEG).toBeLessThan(56);
     }
@@ -109,7 +109,7 @@ describe('fetchGpsOrbits', () => {
     mockFetch(SAMPLE_TLE_4);
     const orbits = await fetchGpsOrbits();
 
-    for (const orbit of orbits) {
+    for (const orbit of orbits!) {
       const period = (2 * Math.PI) / orbit.speed; // 초
       expect(period).toBeGreaterThan(43000);
       expect(period).toBeLessThan(43200);

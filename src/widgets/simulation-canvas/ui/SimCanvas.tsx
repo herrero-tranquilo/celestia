@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { startSimulation } from '../model/startSimulation.js';
+import { startSimulation, type FrameData, type SimHandle } from '../model/startSimulation.js';
 
-export default function SimCanvas({ noiseLevelRef, timeScaleRef, autoTargetRef, onFrameData, onTargetSet }) {
-  const canvasRef      = useRef(null);
+interface Props {
+  noiseLevelRef:  React.RefObject<number>;
+  timeScaleRef:   React.RefObject<number>;
+  autoTargetRef:  React.RefObject<boolean>;
+  onFrameData:    (data: FrameData) => void;
+  onTargetSet:    () => void;
+}
+
+export default function SimCanvas({ noiseLevelRef, timeScaleRef, autoTargetRef, onFrameData, onTargetSet }: Props) {
+  const canvasRef      = useRef<HTMLCanvasElement>(null);
   const onFrameDataRef = useRef(onFrameData);
   const onTargetSetRef = useRef(onTargetSet);
 
@@ -10,14 +18,14 @@ export default function SimCanvas({ noiseLevelRef, timeScaleRef, autoTargetRef, 
   onTargetSetRef.current = onTargetSet;
 
   useEffect(() => {
-    const canvas    = canvasRef.current;
-    let sim         = null;
-    let cancelled   = false;
+    const canvas  = canvasRef.current!;
+    let sim: SimHandle | null = null;
+    let cancelled = false;
 
     startSimulation(canvas, {
-      getNoise:      () => noiseLevelRef.current,
-      getTimeScale:  () => timeScaleRef.current,
-      getAutoTarget: () => autoTargetRef.current,
+      getNoise:      () => noiseLevelRef.current!,
+      getTimeScale:  () => timeScaleRef.current!,
+      getAutoTarget: () => autoTargetRef.current!,
       onFrameData:   (data) => onFrameDataRef.current(data),
       onTargetSet:   ()     => onTargetSetRef.current(),
     }).then((s) => {

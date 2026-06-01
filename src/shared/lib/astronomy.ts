@@ -1,9 +1,14 @@
 import { GMST_J2000_S } from '@/shared/config/constants.js';
 
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
 // ─── 태양 방향 (Meeus 간이) ───────────────────────────────────
 // 씬 좌표계 관례: X = 춘분점, Y = 북극, Z = -동쪽
-// 단위벡터 { x, y, z } 반환
-export function sunDirection(t) {
+export function sunDirection(t: number): Vec3 {
   const d     = (t - GMST_J2000_S) / 86400;
   const L_deg = (280.460 + 0.9856474 * d) % 360;
   const g_rad = ((357.528 + 0.9856003 * d) % 360) * Math.PI / 180;
@@ -19,16 +24,16 @@ export function sunDirection(t) {
 }
 
 // ─── 달 방향 (Meeus 47장 주요 섭동항) ────────────────────────
-// 단위벡터 { x, y, z } 반환. 실제 거리 스케일 적용은 호출부에서 한다.
-export function moonDirection(t) {
+// 단위벡터 반환. 실제 거리 스케일 적용은 호출부에서 한다.
+export function moonDirection(t: number): Vec3 {
   const T    = (t - GMST_J2000_S) / (86400 * 36525);
-  const norm = x => ((x % 360) + 360) % 360;
+  const norm = (x: number) => ((x % 360) + 360) % 360;
   const L0   = norm(218.3164477  + 481267.88123421 * T);
   const D    = norm(297.8501921  + 445267.1114034  * T);
   const M    = norm(357.5291092  +  35999.0502909  * T);
   const Mp   = norm(134.9633964  + 477198.8675055  * T);
   const F    = norm( 93.2720950  + 483202.0175233  * T);
-  const deg  = x => x * Math.PI / 180;
+  const deg  = (x: number) => x * Math.PI / 180;
   const Dr = deg(D), Mr = deg(M), Mpr = deg(Mp), Fr = deg(F);
   const E    = 1 - 0.002516 * T - 0.0000074 * T * T;
 

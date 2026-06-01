@@ -4,10 +4,17 @@
 
 import { GMST_J2000_S } from '@/shared/config/constants.js';
 
+export interface SatelliteOrbit {
+  inc:   number; // 궤도 경사각 (rad)
+  raan:  number; // 승교점 적경 (rad)
+  phase: number; // 초기 위상각 (rad)
+  speed: number; // 평균 각속도 (rad/s)
+}
+
 const TLE_URL    = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=GPS-OPS&FORMAT=TLE';
 const TIMEOUT_MS = 5000;
 
-export async function fetchGpsOrbits() {
+export async function fetchGpsOrbits(): Promise<SatelliteOrbit[] | null> {
   try {
     const controller = new AbortController();
     const tid = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -20,14 +27,14 @@ export async function fetchGpsOrbits() {
     console.info(`[GPS] CelesTrak에서 위성 ${orbits.length}기 궤도 요소 로드 완료`);
     return orbits;
   } catch (e) {
-    console.warn('[GPS] TLE fetch 실패, 합성 궤도로 대체합니다:', e.message);
+    console.warn('[GPS] TLE fetch 실패, 합성 궤도로 대체합니다:', (e as Error).message);
     return null;
   }
 }
 
-function parseTLEs(text) {
+function parseTLEs(text: string): SatelliteOrbit[] | null {
   const lines  = text.split('\n').map(l => l.trim()).filter(Boolean);
-  const orbits = [];
+  const orbits: SatelliteOrbit[] = [];
   let i = 0;
   while (i < lines.length) {
     const l1 = lines[i];
@@ -45,7 +52,7 @@ function parseTLEs(text) {
   return orbits.length >= 4 ? orbits : null;
 }
 
-function tleLinesToOrbit(line1, line2) {
+function tleLinesToOrbit(line1: string, line2: string): SatelliteOrbit | null {
   const epochJ2000 = parseTLEEpoch(line1.substring(18, 32).trim());
   const inc  = parseFloat(line2.substring(8,  16)) * Math.PI / 180;
   const raan = parseFloat(line2.substring(17, 25)) * Math.PI / 180;
@@ -58,7 +65,7 @@ function tleLinesToOrbit(line1, line2) {
 }
 
 // TLE 에포크 "YYDDD.DDDDDDDDD" → J2000.0 기준 경과 초
-export function parseTLEEpoch(epochStr) {
+export function parseTLEEpoch(epochStr: string): number {
   const year2d  = parseInt(epochStr.substring(0, 2), 10);
   const year    = year2d >= 57 ? 1900 + year2d : 2000 + year2d;
   const dayFrac = parseFloat(epochStr.substring(2));

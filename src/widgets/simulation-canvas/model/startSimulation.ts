@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { trilaterate3D } from '@/features/trilateration';
-import { fetchGpsOrbits } from '@/entities/satellite';
+import { fetchGpsOrbits, type SatelliteOrbit } from '@/entities/satellite';
 import {
   EARTH_RADIUS_KM,
   EARTH_ANGULAR_SPEED,
@@ -16,6 +16,40 @@ import {
 } from '@/shared/config/constants.js';
 import { sunDirection, moonDirection } from '@/shared/lib/astronomy.js';
 
+export interface GeoCoords {
+  lat: number;
+  lon: number;
+}
+
+export interface VisibleSat {
+  index: number;
+  elevationDeg: number;
+}
+
+export interface FrameData {
+  visibleSats:  VisibleSat[];
+  distancesKm:  number[];
+  satCount:     number;
+  satHex:       string[];
+  trueGeo:      GeoCoords;
+  estGeo:       GeoCoords | null;
+  errorKm:      number | null;
+  utcStr:       string;
+  timeScale:    number;
+}
+
+export interface SimCallbacks {
+  getNoise:      () => number;
+  getTimeScale:  () => number;
+  getAutoTarget: () => boolean;
+  onFrameData:   (data: FrameData) => void;
+  onTargetSet:   () => void;
+}
+
+export interface SimHandle {
+  dispose: () => void;
+}
+
 const EARTH_R      = 100;
 export const KM_PER_UNIT = EARTH_RADIUS_KM / EARTH_R;
 const LON_OFFSET   = 92.44;
@@ -27,7 +61,7 @@ const MOON_ORBIT_R = 430;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 // ─── 합성 궤도 ───────────────────────────────────────────────
-function makeSyntheticOrbits() {
+function makeSyntheticOrbits(): SatelliteOrbit[] {
   return Array.from({ length: GPS_PLANE_COUNT * GPS_SATS_PER_PLANE }, (_, i) => {
     const plane = Math.floor(i / GPS_SATS_PER_PLANE);
     const slot  = i % GPS_SATS_PER_PLANE;
@@ -46,14 +80,14 @@ function computeInitialSimTime() {
 }
 
 // ─── 씬 오브젝트 생성 헬퍼 ───────────────────────────────────
-function addLights(scene) {
+function addLights(scene: THREE.Scene) {
   scene.add(new THREE.AmbientLight(0x223344, 1.2));
   const sunLight = new THREE.DirectionalLight(0xffeedd, 4);
   scene.add(sunLight);
   return sunLight;
 }
 
-function createStarField(scene) {
+function createStarField(scene: THREE.Scene) {
   const arr = new Float32Array(5000 * 3);
   for (let i = 0; i < arr.length; i++) arr[i] = (Math.random() - 0.5) * 7000;
   const geo = new THREE.BufferGeometry();
@@ -61,9 +95,9 @@ function createStarField(scene) {
   scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.1 })));
 }
 
-function createSun(scene, dir) {
+function createSun(scene: THREE.Scene, dir: { x: number; y: number; z: number }) {
   const sunGroup = new THREE.Group();
-  sunGroup.position.copy(dir).multiplyScalar(SUN_DISTANCE);
+  sunGroup.position.set(dir.x, dir.y, dir.z).multiplyScalar(SUN_DISTANCE);
   scene.add(sunGroup);
 
   const sun = new THREE.Mesh(
@@ -96,10 +130,12 @@ function createSun(scene, dir) {
       model.scale.setScalar((SUN_R * 2) / size);
     }
     model.traverse((child) => {
-      if (!child.isMesh || !child.material) return;
-      child.material.emissive = new THREE.Color(0xffa533);
-      child.material.emissiveIntensity = 1.7;
-      child.material.needsUpdate = true;
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      mat.emissive = new THREE.Color(0xffa533);
+      mat.emissiveIntensity = 1.7;
+      mat.needsUpdate = true;
     });
     sun.visible = false;
     sunGroup.add(model);
@@ -108,11 +144,11 @@ function createSun(scene, dir) {
   return sunGroup;
 }
 
-function createMoon(scene) {
+function createMoon(scene: THREE.Scene) {
   const size = 256;
   const cvs  = document.createElement('canvas');
   cvs.width = cvs.height = size;
-  const ctx = cvs.getContext('2d');
+  const ctx = cvs.getContext('2d')!;
   ctx.fillStyle = '#9c9c9c';
   ctx.fillRect(0, 0, size, size);
   for (let i = 0; i < 90; i++) {
@@ -138,7 +174,7 @@ function createMoon(scene) {
   return moon;
 }
 
-function createEarth(scene) {
+function createEarth(scene: THREE.Scene) {
   const earthGroup = new THREE.Group();
   scene.add(earthGroup);
 
@@ -171,7 +207,7 @@ function createEarth(scene) {
       model.scale.setScalar(scale);
       model.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-scale);
     }
-    model.traverse((child) => { if (child.isMesh) child.raycast = () => {}; });
+    model.traverse((child) => { if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).raycast = () => {}; });
     earth.visible = false;
     grid.visible  = false;
     atmosphere.visible = false;
@@ -181,7 +217,7 @@ function createEarth(scene) {
   return earthGroup;
 }
 
-function createEquatorLine(scene) {
+function createEquatorLine(scene: THREE.Scene) {
   const pts = [];
   for (let u = 0; u <= 2 * Math.PI + 0.01; u += 0.02)
     pts.push(new THREE.Vector3(Math.cos(u), 0, Math.sin(u)));
@@ -194,7 +230,7 @@ function createEquatorLine(scene) {
 }
 
 // ─── 궤도 역학 ───────────────────────────────────────────────
-function orbitPoint(inc, raan, u) {
+function orbitPoint(inc: number, raan: number, u: number) {
   const [ci, si] = [Math.cos(inc), Math.sin(inc)];
   const [cr, sr] = [Math.cos(raan), Math.sin(raan)];
   const [cu, su] = [Math.cos(u), Math.sin(u)];
@@ -205,11 +241,11 @@ function orbitPoint(inc, raan, u) {
   );
 }
 
-function satPosition(orbit, t) {
+function satPosition(orbit: SatelliteOrbit, t: number) {
   return orbitPoint(orbit.inc, orbit.raan, orbit.phase + orbit.speed * t);
 }
 
-function createOrbitLines(scene, ORBITS, SAT_COLORS) {
+function createOrbitLines(scene: THREE.Scene, ORBITS: SatelliteOrbit[], SAT_COLORS: number[]) {
   ORBITS.forEach((orbit, i) => {
     const pts = [];
     for (let u = 0; u <= 2 * Math.PI + 0.01; u += 0.03)
@@ -221,7 +257,7 @@ function createOrbitLines(scene, ORBITS, SAT_COLORS) {
   });
 }
 
-function createSatelliteMeshes(scene, ORBITS, SAT_COLORS) {
+function createSatelliteMeshes(scene: THREE.Scene, ORBITS: SatelliteOrbit[], SAT_COLORS: number[]): THREE.Mesh[] {
   return ORBITS.map((_, i) => {
     const m = new THREE.Mesh(
       new THREE.OctahedronGeometry(4.5, 0),
@@ -234,7 +270,7 @@ function createSatelliteMeshes(scene, ORBITS, SAT_COLORS) {
   });
 }
 
-function createRangeSpheres(scene, ORBITS, SAT_COLORS) {
+function createRangeSpheres(scene: THREE.Scene, ORBITS: SatelliteOrbit[], SAT_COLORS: number[]): THREE.Mesh[] {
   return ORBITS.map((_, i) => {
     const m = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 32),
@@ -248,7 +284,7 @@ function createRangeSpheres(scene, ORBITS, SAT_COLORS) {
   });
 }
 
-function createSignalLines(scene, ORBITS, SAT_COLORS) {
+function createSignalLines(scene: THREE.Scene, ORBITS: SatelliteOrbit[], SAT_COLORS: number[]): THREE.Line[] {
   return ORBITS.map((_, i) => {
     const geo  = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
     const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
@@ -259,7 +295,7 @@ function createSignalLines(scene, ORBITS, SAT_COLORS) {
   });
 }
 
-function createReceiverMeshes(scene) {
+function createReceiverMeshes(scene: THREE.Scene): { trueMesh: THREE.Mesh; estMesh: THREE.Mesh } {
   const trueMesh = new THREE.Mesh(
     new THREE.SphereGeometry(1.5, 16, 16),
     new THREE.MeshPhongMaterial({ color: 0x00ff88, emissive: 0x00cc55, emissiveIntensity: 1.0 }),
@@ -273,7 +309,7 @@ function createReceiverMeshes(scene) {
   return { trueMesh, estMesh };
 }
 
-function createErrorLine(scene) {
+function createErrorLine(scene: THREE.Scene): { errGeo: THREE.BufferGeometry; errLine: THREE.Line } {
   const errGeo  = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
   const errLine = new THREE.Line(errGeo, new THREE.LineBasicMaterial({
     color: 0xffee00, transparent: true, opacity: 0.85,
@@ -283,15 +319,15 @@ function createErrorLine(scene) {
 }
 
 // ─── 위치 헬퍼 ───────────────────────────────────────────────
-function earthRotationAngle(t) {
+function earthRotationAngle(t: number) {
   return t * EARTH_ANGULAR_SPEED;
 }
 
-function earthFixedToWorld(localPos, t) {
+function earthFixedToWorld(localPos: THREE.Vector3, t: number) {
   return localPos.clone().applyAxisAngle(Y_AXIS, earthRotationAngle(t));
 }
 
-function computeTruePosition(t) {
+function computeTruePosition(t: number): THREE.Vector3 {
   const lat      = 37.57 * Math.PI / 180;
   const modelLon = (126.98 - LON_OFFSET) * Math.PI / 180;
   return new THREE.Vector3(
@@ -301,7 +337,7 @@ function computeTruePosition(t) {
   ).applyAxisAngle(Y_AXIS, earthRotationAngle(t));
 }
 
-function worldToGeo(worldPos, t) {
+function worldToGeo(worldPos: THREE.Vector3, t: number): GeoCoords {
   const ef  = worldPos.clone().applyAxisAngle(Y_AXIS, -earthRotationAngle(t));
   const r   = ef.length();
   const lat = Math.asin(THREE.MathUtils.clamp(ef.y / r, -1, 1)) * (180 / Math.PI);
@@ -309,7 +345,7 @@ function worldToGeo(worldPos, t) {
   return { lat, lon };
 }
 
-function getVisibleSatellites(satPos, truePos) {
+function getVisibleSatellites(satPos: THREE.Vector3[], truePos: THREE.Vector3) {
   const up = truePos.clone().normalize();
   return satPos
     .map((pos, index) => {
@@ -320,20 +356,23 @@ function getVisibleSatellites(satPos, truePos) {
     .filter((s) => s.visible);
 }
 
-function computePseudoranges(satPos, truePos, noiseLevel) {
+function computePseudoranges(satPos: THREE.Vector3[], truePos: THREE.Vector3, noiseLevel: number): number[] {
   return satPos.map((sp) => sp.distanceTo(truePos) + (Math.random() - 0.5) * 2 * noiseLevel);
 }
 
-function formatUTC(t) {
+function formatUTC(t: number): string {
   const J2000_UTC = Date.UTC(2000, 0, 1, 12, 0, 0);
   const d   = new Date(J2000_UTC + (t - GMST_J2000_S) * 1000);
-  const pad = n => String(n).padStart(2, '0');
+  const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} `
        + `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`;
 }
 
 // ─── 메인 진입점 ─────────────────────────────────────────────
-export async function startSimulation(canvas, { getNoise, getTimeScale, getAutoTarget, onFrameData, onTargetSet }) {
+export async function startSimulation(
+  canvas: HTMLCanvasElement,
+  { getNoise, getTimeScale, getAutoTarget, onFrameData, onTargetSet }: SimCallbacks,
+): Promise<SimHandle> {
   const ORBITS     = (await fetchGpsOrbits()) ?? makeSyntheticOrbits();
   const SAT_COUNT  = ORBITS.length;
   const SAT_COLORS = Array.from({ length: SAT_COUNT }, (_, i) =>
@@ -365,7 +404,7 @@ export async function startSimulation(canvas, { getNoise, getTimeScale, getAutoT
 
   const sunLight   = addLights(scene);
   const initialDir = sunDirection(t);
-  sunLight.position.copy(initialDir).multiplyScalar(SUN_DISTANCE);
+  sunLight.position.set(initialDir.x, initialDir.y, initialDir.z).multiplyScalar(SUN_DISTANCE);
 
   createStarField(scene);
   const sunGroup   = createSun(scene, initialDir);
@@ -379,14 +418,14 @@ export async function startSimulation(canvas, { getNoise, getTimeScale, getAutoT
   const { trueMesh, estMesh } = createReceiverMeshes(scene);
   const { errGeo, errLine }   = createErrorLine(scene);
 
-  let manualTargetLocal = null;
+  let manualTargetLocal: THREE.Vector3 | null = null;
 
-  function getTargetPosition(t_val) {
+  function getTargetPosition(t_val: number) {
     if (getAutoTarget() || !manualTargetLocal) return computeTruePosition(t_val);
     return earthFixedToWorld(manualTargetLocal, t_val);
   }
 
-  function handleDblClick(event) {
+  function handleDblClick(event: MouseEvent) {
     const rect    = canvas.getBoundingClientRect();
     const pointer = new THREE.Vector2(
       ((event.clientX - rect.left) / rect.width)  *  2 - 1,
@@ -403,7 +442,7 @@ export async function startSimulation(canvas, { getNoise, getTimeScale, getAutoT
   canvas.addEventListener('dblclick', handleDblClick);
 
   let lastHUDTime = 0;
-  let animId;
+  let animId: number;
 
   function animate() {
     animId = requestAnimationFrame(animate);
@@ -452,8 +491,8 @@ export async function startSimulation(canvas, { getNoise, getTimeScale, getAutoT
     earthGroup.rotation.y = earthRotationAngle(t);
 
     const sd = sunDirection(t);
-    sunGroup.position.copy(sd).multiplyScalar(SUN_DISTANCE);
-    sunLight.position.copy(sd).multiplyScalar(SUN_DISTANCE);
+    sunGroup.position.set(sd.x, sd.y, sd.z).multiplyScalar(SUN_DISTANCE);
+    sunLight.position.set(sd.x, sd.y, sd.z).multiplyScalar(SUN_DISTANCE);
 
     const md = moonDirection(t);
     moon.position.set(md.x * MOON_ORBIT_R, md.y * MOON_ORBIT_R, md.z * MOON_ORBIT_R);

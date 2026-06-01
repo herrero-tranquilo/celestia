@@ -1,9 +1,13 @@
-function fgeo({ lat, lon }) {
+import type { FrameData } from '@/widgets/simulation-canvas';
+
+interface Props { frameData: FrameData | null; }
+
+function fgeo({ lat, lon }: { lat: number; lon: number }) {
   return `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}, `
        + `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
 }
 
-export default function HUD({ frameData }) {
+export default function HUD({ frameData }: Props) {
   if (!frameData) {
     return (
       <div className="panel hud">
