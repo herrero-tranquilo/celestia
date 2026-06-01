@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { trilaterate3D } from '@/features/trilateration';
+import { geoToLocal } from './geoToLocal.js';
 import { fetchGpsOrbits, type SatelliteOrbit } from '@/entities/satellite';
 import {
   EARTH_RADIUS_KM,
@@ -48,6 +49,7 @@ export interface SimCallbacks {
 
 export interface SimHandle {
   dispose: () => void;
+  setGeoTarget: (lat: number, lon: number) => void;
 }
 
 const EARTH_R      = 100;
@@ -539,6 +541,9 @@ export async function startSimulation(
       canvas.removeEventListener('dblclick', handleDblClick);
       controls.dispose();
       renderer.dispose();
+    },
+    setGeoTarget(lat: number, lon: number) {
+      manualTargetLocal = geoToLocal(lat, lon);
     },
   };
 }

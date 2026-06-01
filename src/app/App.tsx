@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, type MutableRefObject } from 'react';
-import type { FrameData } from '@/widgets/simulation-canvas';
+import type { FrameData, SimHandle } from '@/widgets/simulation-canvas';
 import SimCanvas from '@/widgets/simulation-canvas';
 import HUD from '@/widgets/hud';
 import Controls from '@/widgets/controls';
@@ -13,9 +13,10 @@ export default function App() {
   const [autoTarget, setAutoTargetState] = useState(true);
   const [frameData,  setFrameData]       = useState<FrameData | null>(null);
 
-  const noiseLevelRef = useRef(noiseLevel) as MutableRefObject<number>;
-  const timeScaleRef  = useRef(timeScale)  as MutableRefObject<number>;
-  const autoTargetRef = useRef(autoTarget) as MutableRefObject<boolean>;
+  const noiseLevelRef  = useRef(noiseLevel) as MutableRefObject<number>;
+  const timeScaleRef   = useRef(timeScale)  as MutableRefObject<number>;
+  const autoTargetRef  = useRef(autoTarget) as MutableRefObject<boolean>;
+  const simHandleRef   = useRef<SimHandle | null>(null);
 
   const setNoiseLevel = useCallback((v: number)  => { noiseLevelRef.current = v; setNoiseLevelState(v); }, []);
   const setTimeScale  = useCallback((v: number)  => { timeScaleRef.current  = v; setTimeScaleState(v);  }, []);
@@ -23,6 +24,11 @@ export default function App() {
 
   const handleTargetSet = useCallback(() => setAutoTarget(false), [setAutoTarget]);
   const handleFrameData = useCallback((data: FrameData) => setFrameData(data), []);
+  const handleSimReady  = useCallback((handle: SimHandle) => { simHandleRef.current = handle; }, []);
+  const handleGeoTarget = useCallback((lat: number, lon: number) => {
+    simHandleRef.current?.setGeoTarget(lat, lon);
+    setAutoTarget(false);
+  }, [setAutoTarget]);
 
   return (
     <div className="app">
@@ -32,6 +38,7 @@ export default function App() {
         autoTargetRef={autoTargetRef}
         onFrameData={handleFrameData}
         onTargetSet={handleTargetSet}
+        onSimReady={handleSimReady}
       />
       <TitleBadge frameData={frameData} />
       <HUD frameData={frameData} />
@@ -42,6 +49,7 @@ export default function App() {
         setNoiseLevel={setNoiseLevel}
         setTimeScale={setTimeScale}
         setAutoTarget={setAutoTarget}
+        onGeoTarget={handleGeoTarget}
       />
       <Legend />
     </div>

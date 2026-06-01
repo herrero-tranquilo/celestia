@@ -7,15 +7,18 @@ interface Props {
   autoTargetRef:  React.RefObject<boolean>;
   onFrameData:    (data: FrameData) => void;
   onTargetSet:    () => void;
+  onSimReady?:    (handle: SimHandle) => void;
 }
 
-export default function SimCanvas({ noiseLevelRef, timeScaleRef, autoTargetRef, onFrameData, onTargetSet }: Props) {
+export default function SimCanvas({ noiseLevelRef, timeScaleRef, autoTargetRef, onFrameData, onTargetSet, onSimReady }: Props) {
   const canvasRef      = useRef<HTMLCanvasElement>(null);
   const onFrameDataRef = useRef(onFrameData);
   const onTargetSetRef = useRef(onTargetSet);
+  const onSimReadyRef  = useRef(onSimReady);
 
   onFrameDataRef.current = onFrameData;
   onTargetSetRef.current = onTargetSet;
+  onSimReadyRef.current  = onSimReady;
 
   useEffect(() => {
     const canvas  = canvasRef.current!;
@@ -30,7 +33,7 @@ export default function SimCanvas({ noiseLevelRef, timeScaleRef, autoTargetRef, 
       onTargetSet:   ()     => onTargetSetRef.current(),
     }).then((s) => {
       if (cancelled) s.dispose();
-      else sim = s;
+      else { sim = s; onSimReadyRef.current?.(s); }
     });
 
     return () => {
