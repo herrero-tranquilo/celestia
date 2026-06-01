@@ -3,38 +3,44 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { trilaterate3D } from "./trilateration.js";
 import { fetchGpsOrbits } from "./gpsAlmanac.js";
+import {
+  EARTH_RADIUS_KM,
+  EARTH_ANGULAR_SPEED,
+  GMST_J2000_RAD,
+  GMST_J2000_S,
+  GPS_ORBIT_RADIUS_KM,
+  GPS_ANGULAR_SPEED,
+  GPS_INCLINATION_DEG,
+  GPS_PLANE_COUNT,
+  GPS_SATS_PER_PLANE,
+  MIN_ELEVATION_RAD as MIN_ELEVATION,
+} from "./constants.js";
 
-// ─── 상수 ────────────────────────────────────────────────────
-const EARTH_R = 100; // 지구 반지름 (씬 단위): 렌더링과 계산의 단일 기준
-const KM_PER_UNIT = 6371 / EARTH_R; // 씬 단위 → km 변환 계수 (1 unit ≈ 63.71 km)
+// ─── 씬 스케일 상수 ───────────────────────────────────────────
+// 실제 물리 값(constants.js)과 달리 렌더링 배율에 종속되는 값들.
+const EARTH_R     = 100;                                   // 지구 반지름 (씬 단위)
+const KM_PER_UNIT = EARTH_RADIUS_KM / EARTH_R;            // 씬 단위 → km (≈ 63.71 km/unit)
 // earth.glb 모델의 내부 기준 경도가 실제 그리니치(0°E)보다 동쪽으로 치우쳐 있다.
 // 보정값 = 실제 경도 − 모델 표시 경도: 대한민국(실제 127°E)이 모델에서 34.56°E로 표시 → 127 − 34.56
-const LON_OFFSET = 92.44;
-const ORBIT_R = 417; // 위성 궤도 반지름: 실제 GPS 궤도(26,560 km) / 지구 반지름(6,371 km) ≈ 4.17 비율 적용
-const SUN_R = EARTH_R * 3.5; // 실제는 지구 반지름의 약 109배지만 시각화용으로 압축
-const SUN_DISTANCE = 2300; // 실제 태양 거리는 훨씬 크므로 시각화용으로 압축
-const MOON_R = 14; // 달 반지름: 실제 비율은 0.273(≈27 units)이나 압축된 궤도 거리에서 자연스럽게 보이도록 축소 조정
-const MOON_ORBIT_R = 430; // 실제 달 거리는 약 60 지구반지름이지만 시각화용으로 압축
-const MIN_ELEVATION = (10 * Math.PI) / 180; // 지평선 위 10도 이상만 사용
-const GPS_ORBIT_PERIOD = 11 * 3600 + 58 * 60; // GPS 공전 주기: 약 11시간 58분
-const EARTH_ROTATION_PERIOD = 23 * 3600 + 56 * 60 + 4; // 지구 항성일: 약 23시간 56분 4초
-const GPS_ANGULAR_SPEED = (2 * Math.PI) / GPS_ORBIT_PERIOD; // 실제 GPS 평균 각속도(rad/s)
-const EARTH_ANGULAR_SPEED = (2 * Math.PI) / EARTH_ROTATION_PERIOD; // 실제 지구 자전 각속도(rad/s)
+const LON_OFFSET  = 92.44;
+const ORBIT_R     = Math.round(GPS_ORBIT_RADIUS_KM / EARTH_RADIUS_KM * EARTH_R); // ≈ 417
+const SUN_R       = EARTH_R * 3.5;  // 실제는 지구의 약 109배지만 시각화용으로 압축
+const SUN_DISTANCE = 2300;          // 실제 태양 거리는 훨씬 크므로 시각화용으로 압축
+const MOON_R       = 14;            // 달 반지름: 실제 비율은 0.273이나 시각화용으로 축소
+const MOON_ORBIT_R = 430;           // 달 궤도 거리: 실제 60 지구반지름이나 시각화용으로 압축
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
-const GMST_J2000_RAD = 4.894961213; // J2000.0 시점의 GMST = 280.46° (단위: rad)
 
 // ─── 궤도 정의 ───────────────────────────────────────────────
 // CelesTrak에서 실제 GPS TLE를 가져오면 실제 위성 궤도 요소를 사용한다.
 // 실패 시 24기의 합성 궤도(6면×4기, 55° 경사)로 대체한다.
 function makeSyntheticOrbits() {
-  const PLANE_COUNT = 6, SATS_PER_PLANE = 4;
-  return Array.from({ length: PLANE_COUNT * SATS_PER_PLANE }, (_, i) => {
-    const plane = Math.floor(i / SATS_PER_PLANE);
-    const slot  = i % SATS_PER_PLANE;
+  return Array.from({ length: GPS_PLANE_COUNT * GPS_SATS_PER_PLANE }, (_, i) => {
+    const plane = Math.floor(i / GPS_SATS_PER_PLANE);
+    const slot  = i % GPS_SATS_PER_PLANE;
     return {
-      inc:   (55 * Math.PI) / 180,
-      raan:  (plane * 2 * Math.PI) / PLANE_COUNT,
-      phase: (slot  * 2 * Math.PI) / SATS_PER_PLANE + plane * 0.34,
+      inc:   GPS_INCLINATION_DEG * Math.PI / 180,
+      raan:  (plane * 2 * Math.PI) / GPS_PLANE_COUNT,
+      phase: (slot  * 2 * Math.PI) / GPS_SATS_PER_PLANE + plane * 0.34,
       speed: GPS_ANGULAR_SPEED,
     };
   });
@@ -180,7 +186,7 @@ function createSun(scene, sunDir) {
 // E 보정: 태양 평균 근점각 M이 포함된 항은 지구 궤도 이심률의 영향을 받으므로
 // E = 1 - 0.002516T 로 계수를 조정한다.
 function moonPosition(t) {
-  const secondsSinceJ2000 = t - GMST_J2000_RAD / EARTH_ANGULAR_SPEED;
+  const secondsSinceJ2000 = t - GMST_J2000_S;
   const T  = secondsSinceJ2000 / (86400 * 36525); // J2000.0 기준 율리우스 세기
 
   // 기본 인수 (°) — 각도를 [0,360) 범위로 정규화
@@ -752,7 +758,7 @@ const { scene, camera, controls } = createSceneAndCamera(renderer);
 function computeInitialSimTime() {
   const J2000_UTC = Date.UTC(2000, 0, 1, 12, 0, 0); // J2000.0 = 2000-01-01 12:00 UTC
   const secondsSinceJ2000 = (Date.now() - J2000_UTC) / 1000;
-  return secondsSinceJ2000 + GMST_J2000_RAD / EARTH_ANGULAR_SPEED;
+  return secondsSinceJ2000 + GMST_J2000_S;
 }
 
 // ─── 태양 방향 계산 (Meeus 간이 알고리즘) ────────────────────
@@ -763,7 +769,7 @@ function computeInitialSimTime() {
 // (applyAxisAngle(Y, +θ)가 X를 (cosθ, 0, -sinθ) 방향으로 회전시키므로 east = -Z)
 // 따라서 적경 α(동쪽 증가)에 대해 Z 성분에 -sin(α)를 사용한다.
 function computeSunDirection(t) {
-  const secondsSinceJ2000 = t - GMST_J2000_RAD / EARTH_ANGULAR_SPEED;
+  const secondsSinceJ2000 = t - GMST_J2000_S;
   const d = secondsSinceJ2000 / 86400; // J2000.0 이후 율리우스일 수
 
   // 황도 경도 λ (태양이 황도 위를 움직이는 각도)

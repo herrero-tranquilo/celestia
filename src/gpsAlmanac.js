@@ -2,14 +2,10 @@
 // CelesTrak의 GPS-OPS 보완 TLE 파일을 fetch해 { inc, raan, phase, speed } 형태로 반환한다.
 // 네트워크 실패·CORS 오류 시 null을 반환해 합성 궤도로 폴백하도록 한다.
 
+import { GMST_J2000_S } from './constants.js';
+
 const TLE_URL = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=GPS-OPS&FORMAT=TLE';
 const TIMEOUT_MS = 5000;
-
-// 이 상수들은 main.js의 값과 동일해야 phase 역산이 올바르게 된다.
-const _EARTH_ANGULAR_SPEED = (2 * Math.PI) / (23 * 3600 + 56 * 60 + 4);
-const _GMST_J2000_RAD = 4.894961213;
-// 우리 시뮬레이터 t = secondsSinceJ2000 + GMST_offset 이므로 궤도 위상 역산에 필요하다.
-const _GMST_OFFSET = _GMST_J2000_RAD / _EARTH_ANGULAR_SPEED;
 
 export async function fetchGpsOrbits() {
   try {
@@ -73,7 +69,7 @@ function tleLinesToOrbit(line1, line2) {
   // u(t) = argP + M0 + n*(secondsSinceJ2000 - epochJ2000)
   //      = argP + M0 + n*(t - _GMST_OFFSET - epochJ2000)
   //      = [argP + M0 - n*(epochJ2000 + _GMST_OFFSET)] + n*t
-  const phase = argP + M0 - n * (epochJ2000 + _GMST_OFFSET);
+  const phase = argP + M0 - n * (epochJ2000 + GMST_J2000_S);
 
   return { inc, raan, phase, speed: n };
 }
