@@ -36,6 +36,18 @@ import {
 
 export type { GeoCoords, VisibleSat, FrameData, SimCallbacks, SimHandle } from './types.js';
 
+interface PlanetSatScene {
+  config:     PlanetConfig;
+  offset:     THREE.Vector3;
+  orbits:     SatelliteOrbit[];
+  orbitR:     number;
+  kmPerUnit:  number;
+  colors:     number[];
+  hex:        string[];
+  orbitLines: THREE.Line[];
+  satMeshes:  THREE.Mesh[];
+}
+
 const PLANET_SPACING = 900;
 const MOON_ORBIT_R   = 430;
 
@@ -49,21 +61,11 @@ export async function startSimulation(
   const planetPositions = new Map<string, THREE.Vector3>(
     planets.map((p, i) => [p.name, new THREE.Vector3(i * PLANET_SPACING, 0, 0)]),
   );
-  const orbitCache = new Map<string, SatelliteOrbit[]>();
 
-  let activePlanet    = initialActivePlanet;
-  let activePlanetPos = (planetPositions.get(activePlanet.name) ?? new THREE.Vector3()).clone();
-  let { sceneRadius, radiusKm, angularSpeed, lonOffset, constellation } = activePlanet;
-  let KM_PER_UNIT = radiusKm / sceneRadius;
-  let ORBIT_R     = Math.round(constellation.orbitRadiusKm / radiusKm * sceneRadius);
-
-  const initialOrbits = (await initialActivePlanet.constellation.fetchOrbits?.()) ?? initialActivePlanet.constellation.makeSyntheticOrbits();
-  orbitCache.set(initialActivePlanet.name, initialOrbits);
-
-  let ORBITS     = initialOrbits;
-  let SAT_COUNT  = ORBITS.length;
-  let SAT_COLORS = makeSatColors(SAT_COUNT);
-  let SAT_HEX    = SAT_COLORS.map(c => `#${c.toString(16).padStart(6, '0')}`);
+  // 모든 행성의 궤도 데이터를 동시에 로드
+  const allOrbits = await Promise.all(
+    planets.map(async p => (await p.constellation.fetchOrbits?.()) ?? p.constellation.makeSyntheticOrbits()),
+  );
 
   // ── 렌더러 / 씬 / 카메라 ──────────────────────────────────
   const w0 = canvas.clientWidth  || 800;
@@ -76,15 +78,16 @@ export async function startSimulation(
   renderer.toneMappingExposure = 1.1;
 
   const scene  = new THREE.Scene();
+  const initialPos = (planetPositions.get(initialActivePlanet.name) ?? new THREE.Vector3()).clone();
   const camera = new THREE.PerspectiveCamera(55, w0 / h0, 1, 8000);
-  camera.position.set(activePlanetPos.x, activePlanetPos.y + 280, activePlanetPos.z + 660);
+  camera.position.set(initialPos.x, initialPos.y + 280, initialPos.z + 660);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.minDistance   = 160;
   controls.maxDistance   = 3600;
-  controls.target.copy(activePlanetPos);
+  controls.target.copy(initialPos);
 
   const clock = new THREE.Clock();
   let t = computeInitialSimTime();
@@ -107,24 +110,46 @@ export async function startSimulation(
     createEquatorLine(scene, p.sceneRadius, pos);
   }
 
-  // ── 위성 시스템 (행성 전환 시 교체) ──────────────────────
-  let orbitLines   = createOrbitLines(scene, ORBIT_R, ORBITS, SAT_COLORS, activePlanetPos);
-  let satMeshes    = createSatelliteMeshes(scene, ORBITS, SAT_COLORS);
-  let rangeSpheres = createRangeSpheres(scene, ORBITS, SAT_COLORS);
-  let signalLines  = createSignalLines(scene, ORBITS, SAT_COLORS);
+  // ── 행성별 위성 씬 (영구 오브젝트: orbit lines + sat meshes) ──
+  const planetSatScenes: PlanetSatScene[] = planets.map((p, i) => {
+    const offset    = planetPositions.get(p.name)!;
+    const orbits    = allOrbits[i];
+    const orbitR    = Math.round(p.constellation.orbitRadiusKm / p.radiusKm * p.sceneRadius);
+    const kmPerUnit = p.radiusKm / p.sceneRadius;
+    const colors    = makeSatColors(orbits.length);
+    const hex       = colors.map(c => `#${c.toString(16).padStart(6, '0')}`);
+    return {
+      config: p,
+      offset,
+      orbits,
+      orbitR,
+      kmPerUnit,
+      colors,
+      hex,
+      orbitLines: createOrbitLines(scene, orbitR, orbits, colors, offset),
+      satMeshes:  createSatelliteMeshes(scene, orbits, colors),
+    };
+  });
+
+  // ── 시뮬레이션 전용 오브젝트 (활성 행성만, 전환 시 교체) ──
+  let activeSatScene = planetSatScenes.find(s => s.config.name === initialActivePlanet.name)!;
+  let rangeSpheres   = createRangeSpheres(scene, activeSatScene.orbits, activeSatScene.colors);
+  let signalLines    = createSignalLines(scene, activeSatScene.orbits, activeSatScene.colors);
+
   const { trueMesh, estMesh } = createReceiverMeshes(scene);
   const { errGeo, errLine }   = createErrorLine(scene);
 
   let manualTargetLocal: THREE.Vector3 | null = null;
 
   function getDefaultPosition(t_val: number) {
-    return geoToLocal(activePlanet.defaultLat, activePlanet.defaultLon, sceneRadius, lonOffset)
+    const { defaultLat, defaultLon, sceneRadius, lonOffset, angularSpeed } = activeSatScene.config;
+    return geoToLocal(defaultLat, defaultLon, sceneRadius, lonOffset)
       .applyAxisAngle(Y_AXIS, angularSpeed * t_val);
   }
 
   function getTargetPosition(t_val: number) {
     if (getAutoTarget() || !manualTargetLocal) return getDefaultPosition(t_val);
-    return manualTargetLocal.clone().applyAxisAngle(Y_AXIS, angularSpeed * t_val);
+    return manualTargetLocal.clone().applyAxisAngle(Y_AXIS, activeSatScene.config.angularSpeed * t_val);
   }
 
   function handleDblClick(event: MouseEvent) {
@@ -136,10 +161,11 @@ export async function startSimulation(
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObject(
-      planetGroupMap.get(activePlanet.name)!.userData.hitTarget, false,
+      planetGroupMap.get(activeSatScene.config.name)!.userData.hitTarget, false,
     )[0];
     if (!hit) return;
-    manualTargetLocal = hit.point.clone().sub(activePlanetPos)
+    const { angularSpeed, sceneRadius } = activeSatScene.config;
+    manualTargetLocal = hit.point.clone().sub(activeSatScene.offset)
       .normalize().multiplyScalar(sceneRadius)
       .applyAxisAngle(Y_AXIS, -angularSpeed * t);
     onTargetSet();
@@ -156,16 +182,23 @@ export async function startSimulation(
     const simDt = dt * getTimeScale();
     t += simDt;
 
-    const localSatPos = ORBITS.map((orbit, i) => {
-      const local = satPosition(ORBIT_R, orbit, t);
-      satMeshes[i].position.copy(local.clone().add(activePlanetPos));
-      satMeshes[i].rotation.x += dt * 1.4;
-      satMeshes[i].rotation.y += dt * 1.9;
-      return local;
-    });
+    // 모든 행성의 위성 위치 업데이트 (영구 오브젝트)
+    for (const pss of planetSatScenes) {
+      pss.orbits.forEach((orbit, i) => {
+        const local = satPosition(pss.orbitR, orbit, t);
+        pss.satMeshes[i].position.copy(local.clone().add(pss.offset));
+        pss.satMeshes[i].rotation.x += dt * 1.4;
+        pss.satMeshes[i].rotation.y += dt * 1.9;
+      });
+    }
 
-    const localTruePos    = getTargetPosition(t);
-    trueMesh.position.copy(localTruePos.clone().add(activePlanetPos));
+    // 활성 행성의 시뮬레이션 계산
+    const localSatPos = activeSatScene.orbits.map(orbit =>
+      satPosition(activeSatScene.orbitR, orbit, t),
+    );
+
+    const localTruePos = getTargetPosition(t);
+    trueMesh.position.copy(localTruePos.clone().add(activeSatScene.offset));
 
     const visibleSats     = getVisibleSatellites(localSatPos, localTruePos);
     const visibleLocalPos = visibleSats.map((s) => s.pos);
@@ -177,22 +210,22 @@ export async function startSimulation(
       rangeSpheres[i].visible = isVisible;
       signalLines[i].visible  = isVisible;
       if (!isVisible) return;
-      rangeSpheres[i].position.copy(local.clone().add(activePlanetPos));
+      rangeSpheres[i].position.copy(local.clone().add(activeSatScene.offset));
       rangeSpheres[i].scale.setScalar(distances[vi]);
       signalLines[i].geometry.setFromPoints([
-        local.clone().add(activePlanetPos),
-        localTruePos.clone().add(activePlanetPos),
+        local.clone().add(activeSatScene.offset),
+        localTruePos.clone().add(activeSatScene.offset),
       ]);
     });
 
     const est      = visibleSats.length >= 4 ? trilaterate3D(visibleLocalPos, distances) : null;
     const estValid = est && isFinite(est.x) && isFinite(est.y) && isFinite(est.z);
     if (estValid) {
-      estMesh.position.copy(est.clone().add(activePlanetPos));
+      estMesh.position.copy(est.clone().add(activeSatScene.offset));
       estMesh.visible = true;
       errGeo.setFromPoints([
-        localTruePos.clone().add(activePlanetPos),
-        est.clone().add(activePlanetPos),
+        localTruePos.clone().add(activeSatScene.offset),
+        est.clone().add(activeSatScene.offset),
       ]);
       errLine.visible = est.distanceTo(localTruePos) > 0.5;
     } else {
@@ -223,14 +256,14 @@ export async function startSimulation(
     const now = performance.now();
     if (now - lastHUDTime >= 100) {
       lastHUDTime = now;
-      const trueGeo = worldToGeo(localTruePos, t, activePlanet);
-      const estGeo  = estValid ? worldToGeo(est, t, activePlanet) : null;
-      const errorKm = estValid ? est.distanceTo(localTruePos) * KM_PER_UNIT : null;
+      const trueGeo = worldToGeo(localTruePos, t, activeSatScene.config);
+      const estGeo  = estValid ? worldToGeo(est, t, activeSatScene.config) : null;
+      const errorKm = estValid ? est.distanceTo(localTruePos) * activeSatScene.kmPerUnit : null;
       onFrameData({
         visibleSats:  visibleSats.map((s) => ({ index: s.index, elevationDeg: s.elevation * 180 / Math.PI })),
-        distancesKm:  distances.map((d) => d * KM_PER_UNIT),
-        satCount:     SAT_COUNT,
-        satHex:       SAT_HEX,
+        distancesKm:  distances.map((d) => d * activeSatScene.kmPerUnit),
+        satCount:     activeSatScene.orbits.length,
+        satHex:       activeSatScene.hex,
         trueGeo,
         estGeo,
         errorKm,
@@ -261,48 +294,30 @@ export async function startSimulation(
       renderer.dispose();
     },
     setGeoTarget(lat: number, lon: number) {
+      const { sceneRadius, lonOffset } = activeSatScene.config;
       manualTargetLocal = geoToLocal(lat, lon, sceneRadius, lonOffset);
     },
     switchPlanet(newPlanet: PlanetConfig) {
-      if (newPlanet.name === activePlanet.name) return;
+      const newSatScene = planetSatScenes.find(s => s.config.name === newPlanet.name);
+      if (!newSatScene || newSatScene === activeSatScene) return;
 
-      removeObjects(scene, [...orbitLines, ...satMeshes, ...rangeSpheres, ...signalLines]);
-      orbitLines = []; satMeshes = []; rangeSpheres = []; signalLines = [];
-      trueMesh.visible = false;
+      // 시뮬레이션 전용 오브젝트만 교체 (orbit lines + sat meshes는 유지)
+      removeObjects(scene, [...rangeSpheres, ...signalLines]);
+
+      const prevOffset = activeSatScene.offset.clone();
+      activeSatScene = newSatScene;
+      manualTargetLocal = null;
+
+      rangeSpheres = createRangeSpheres(scene, activeSatScene.orbits, activeSatScene.colors);
+      signalLines  = createSignalLines(scene, activeSatScene.orbits, activeSatScene.colors);
+
+      trueMesh.visible = true;
       estMesh.visible  = false;
       errLine.visible  = false;
 
-      const prevPlanetPos = activePlanetPos.clone();
-      activePlanet    = newPlanet;
-      activePlanetPos = (planetPositions.get(newPlanet.name) ?? new THREE.Vector3()).clone();
-      ({ sceneRadius, radiusKm, angularSpeed, lonOffset, constellation } = activePlanet);
-      KM_PER_UNIT = radiusKm / sceneRadius;
-      ORBIT_R     = Math.round(constellation.orbitRadiusKm / radiusKm * sceneRadius);
-      manualTargetLocal = null;
-
-      const delta = activePlanetPos.clone().sub(prevPlanetPos);
+      const delta = activeSatScene.offset.clone().sub(prevOffset);
       camera.position.add(delta);
-      controls.target.copy(activePlanetPos);
-
-      const buildSatSystem = async () => {
-        let newOrbits = orbitCache.get(newPlanet.name);
-        if (!newOrbits) {
-          newOrbits = (await newPlanet.constellation.fetchOrbits?.()) ?? newPlanet.constellation.makeSyntheticOrbits();
-          orbitCache.set(newPlanet.name, newOrbits);
-        }
-        ORBITS     = newOrbits;
-        SAT_COUNT  = ORBITS.length;
-        SAT_COLORS = makeSatColors(SAT_COUNT);
-        SAT_HEX    = SAT_COLORS.map(c => `#${c.toString(16).padStart(6, '0')}`);
-
-        orbitLines   = createOrbitLines(scene, ORBIT_R, ORBITS, SAT_COLORS, activePlanetPos);
-        satMeshes    = createSatelliteMeshes(scene, ORBITS, SAT_COLORS);
-        rangeSpheres = createRangeSpheres(scene, ORBITS, SAT_COLORS);
-        signalLines  = createSignalLines(scene, ORBITS, SAT_COLORS);
-        trueMesh.visible = true;
-      };
-
-      buildSatSystem();
+      controls.target.copy(activeSatScene.offset);
     },
   };
 }
