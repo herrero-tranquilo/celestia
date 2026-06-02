@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { EARTH, MARS, type PlanetConfig } from '@/entities/planet';
 
-const NOISE_MAX = 3;
 const TIME_MIN  = 1;
 const TIME_MAX  = 86400;
 
@@ -10,18 +9,14 @@ const PLANETS: PlanetConfig[] = [EARTH, MARS];
 type GeoState = 'idle' | 'loading' | 'error';
 
 interface Props {
-  planet:        PlanetConfig;
-  noiseLevel:    number;
-  timeScale:     number;
-  setPlanet:     (p: PlanetConfig) => void;
-  setNoiseLevel: (v: number) => void;
-  setTimeScale:  (v: number) => void;
-  onGeoTarget:   (lat: number, lon: number) => void;
+  planet:       PlanetConfig;
+  timeScale:    number;
+  setPlanet:    (p: PlanetConfig) => void;
+  setTimeScale: (v: number) => void;
+  onGeoTarget:  (lat: number, lon: number) => void;
 }
 
-export default function Controls({ planet, noiseLevel, timeScale, setPlanet, setNoiseLevel, setTimeScale, onGeoTarget }: Props) {
-  const kmPerUnit = planet.radiusKm / planet.sceneRadius;
-  const noiseKm   = Math.round(noiseLevel * kmPerUnit);
+export default function Controls({ planet, timeScale, setPlanet, setTimeScale, onGeoTarget }: Props) {
   const clampTime = (v: number) => Math.min(Math.max(Math.round(v), TIME_MIN), TIME_MAX);
 
   const [geoState, setGeoState] = useState<GeoState>('idle');
@@ -55,21 +50,6 @@ export default function Controls({ planet, noiseLevel, timeScale, setPlanet, set
         >
           {PLANETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
         </select>
-      </div>
-
-      <div className="ctrl-sep" />
-
-      <div className="ctrl-group">
-        <label>NOISE</label>
-        <input
-          type="range"
-          min={0}
-          max={NOISE_MAX}
-          step={0.01}
-          value={noiseLevel}
-          onChange={(e) => setNoiseLevel(parseFloat(e.target.value))}
-        />
-        <span>{noiseKm} km</span>
       </div>
 
       <div className="ctrl-sep" />

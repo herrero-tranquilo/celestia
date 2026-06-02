@@ -8,7 +8,6 @@ const ALL_PLANETS: PlanetConfig[] = [EARTH, MARS];
 import HUD from '@/widgets/hud';
 import Controls from '@/widgets/controls';
 import TitleBadge from '@/widgets/title-badge';
-import Legend from '@/widgets/legend';
 import FullscreenBtn from '@/widgets/fullscreen-btn';
 import './App.css';
 
@@ -49,17 +48,19 @@ export default function App() {
         onSimReady={handleSimReady}
       />
       <TitleBadge frameData={frameData} />
-      <HUD frameData={frameData} />
-      <Controls
+      <HUD
+        frameData={frameData}
         planet={planet}
         noiseLevel={noiseLevel}
+        setNoiseLevel={setNoiseLevel}
+      />
+      <Controls
+        planet={planet}
         timeScale={timeScale}
         setPlanet={setPlanet}
-        setNoiseLevel={setNoiseLevel}
         setTimeScale={setTimeScale}
         onGeoTarget={handleGeoTarget}
       />
-      <Legend />
       <FullscreenBtn />
     </div>
   );

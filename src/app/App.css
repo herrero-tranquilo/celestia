@@ -103,6 +103,50 @@
   margin-top: 6px;
 }
 
+/* ─── HUD 내부 추가 요소 ────────────────────────────── */
+.hud {
+  pointer-events: auto;
+}
+
+.hud-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 8px 0;
+}
+
+.hud-noise {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+}
+
+.hud-noise-label {
+  color: #667788;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.hud-noise input[type='range'] {
+  flex: 1;
+  accent-color: #4488cc;
+  cursor: pointer;
+}
+
+.hud-noise-val {
+  color: #99aabb;
+  width: 36px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.hud-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
 /* ─── 컨트롤 패널 ───────────────────────────────────── */
 .controls {
   position: fixed;
@@ -230,16 +274,6 @@
 .fullscreen-btn:hover {
   border-color: #4488cc;
   color: #aad4ff;
-}
-
-/* ─── 범례 ──────────────────────────────────────────── */
-.legend {
-  position: fixed;
-  bottom: 24px;
-  right: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
 }
 
 .legend-item {
