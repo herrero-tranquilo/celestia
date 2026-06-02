@@ -13,8 +13,9 @@ export const MARS: PlanetConfig = {
   sceneRadius:  100,
   angularSpeed: MARS_ANGULAR_SPEED,
   lonOffset:    0,
-  axialTilt:    25.19 * Math.PI / 180,
-  modelUrl:     '/mars.glb',
+  axialTilt:     25.19 * Math.PI / 180,
+  orbitRadiusAU: 1.524,
+  modelUrl:      '/mars.glb',
   defaultLat:   0,
   defaultLon:   0,
   naturalSatellites: [

@@ -24,6 +24,7 @@ export interface PlanetConfig {
   angularSpeed: number;
   lonOffset: number;
   axialTilt: number;
+  orbitRadiusAU: number;      // 태양으로부터의 공전 반지름 (AU)
   modelUrl?: string;
   defaultLat: number;
   defaultLon: number;

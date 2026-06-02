@@ -4,7 +4,7 @@ import { trilaterate3D } from '@/features/trilateration';
 import { geoToLocal } from './geoToLocal.js';
 import type { SatelliteOrbit } from '@/entities/satellite';
 import type { NaturalSatelliteConfig, PlanetConfig } from '@/entities/planet';
-import { sunDirection } from '@/shared/lib/astronomy.js';
+import { SUN_SCENE_DISTANCE } from '@/shared/config/constants.js';
 import {
   Y_AXIS,
   computeInitialSimTime,
@@ -14,7 +14,6 @@ import {
   formatUTC,
 } from './navigation.js';
 import {
-  SUN_DISTANCE,
   addLights,
   createStarField,
   createSun,
@@ -66,14 +65,6 @@ interface PlanetSatScene {
   natural?:    NaturalSatSystem;
 }
 
-const PLANET_SPACING = 900;
-
-// 태양 방향을 황도면(XZ)에 투영
-function eclipticDir(t: number): THREE.Vector3 {
-  const sd = sunDirection(t);
-  return new THREE.Vector3(sd.x, 0, sd.z).normalize();
-}
-
 // ─── 메인 진입점 ─────────────────────────────────────────────
 export async function startSimulation(
   canvas: HTMLCanvasElement,
@@ -82,7 +73,7 @@ export async function startSimulation(
   { getNoise, getTimeScale, getAutoTarget, onFrameData, onTargetSet }: import('./types.js').SimCallbacks,
 ): Promise<import('./types.js').SimHandle> {
   const planetPositions = new Map<string, THREE.Vector3>(
-    planets.map((p, i) => [p.name, new THREE.Vector3(i * PLANET_SPACING, 0, 0)]),
+    planets.map(p => [p.name, new THREE.Vector3(p.orbitRadiusAU * SUN_SCENE_DISTANCE, 0, 0)]),
   );
 
   const allOrbits = await Promise.all(
@@ -119,12 +110,12 @@ export async function startSimulation(
   let t = computeInitialSimTime();
 
   // ── 정적 씬 오브젝트 ──────────────────────────────────────
-  const sunLight   = addLights(scene);
-  const dir0       = eclipticDir(t);
-  sunLight.position.copy(dir0).multiplyScalar(SUN_DISTANCE);
+  const sunLight = addLights(scene);
+  // 태양은 원점(0,0,0), 행성들은 +X 방향 → 빛은 -X에서 +X 방향으로
+  sunLight.position.set(-1, 0, 0);
 
   createStarField(scene);
-  const sunGroup = createSun(scene, dir0);
+  createSun(scene);
 
   // ── 행성별 씬 구성 ────────────────────────────────────────
   const planetSatScenes: PlanetSatScene[] = planets.map((p, i) => {
@@ -296,11 +287,6 @@ export async function startSimulation(
       }
     }
 
-    // 태양을 황도면(XZ)에 고정
-    const dir = eclipticDir(t);
-    sunGroup.position.copy(dir).multiplyScalar(SUN_DISTANCE);
-    sunLight.position.copy(dir).multiplyScalar(SUN_DISTANCE);
-
     controls.update();
     renderer.render(scene, camera);
   }
@@ -342,7 +328,6 @@ export async function startSimulation(
         prevArt.errLine.visible  = false;
       }
 
-      const prevOffset = activeSatScene.offset.clone();
       activeSatScene = newSatScene;
       manualTargetLocal = null;
 
@@ -350,9 +335,9 @@ export async function startSimulation(
         activeSatScene.artificial.trueMesh.visible = true;
       }
 
-      const delta = activeSatScene.offset.clone().sub(prevOffset);
-      camera.position.add(delta);
-      controls.target.copy(activeSatScene.offset);
+      const o = activeSatScene.offset;
+      camera.position.set(o.x, o.y + 280, o.z + 660);
+      controls.target.copy(o);
     },
   };
 }

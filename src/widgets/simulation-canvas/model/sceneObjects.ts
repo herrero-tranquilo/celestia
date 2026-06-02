@@ -14,15 +14,14 @@ export function addLights(scene: THREE.Scene): THREE.DirectionalLight {
 
 export function createStarField(scene: THREE.Scene): void {
   const arr = new Float32Array(5000 * 3);
-  for (let i = 0; i < arr.length; i++) arr[i] = (Math.random() - 0.5) * 7000;
+  for (let i = 0; i < arr.length; i++) arr[i] = (Math.random() - 0.5) * 30_000_000;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
   scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.1 })));
 }
 
-export function createSun(scene: THREE.Scene, dir: { x: number; y: number; z: number }): THREE.Group {
+export function createSun(scene: THREE.Scene): THREE.Group {
   const sunGroup = new THREE.Group();
-  sunGroup.position.set(dir.x, dir.y, dir.z).multiplyScalar(SUN_SCENE_DISTANCE);
   scene.add(sunGroup);
 
   const sun = new THREE.Mesh(

@@ -19,8 +19,9 @@ export const EARTH: PlanetConfig = {
   sceneRadius:  100,
   angularSpeed: EARTH_ANGULAR_SPEED,
   lonOffset:    92.44,
-  axialTilt:    23.44 * Math.PI / 180,
-  modelUrl:     '/earth.glb',
+  axialTilt:     23.44 * Math.PI / 180,
+  orbitRadiusAU: 1.0,
+  modelUrl:      '/earth.glb',
   defaultLat:   37.57,
   defaultLon:   126.98,
   artificialSatellites: {
