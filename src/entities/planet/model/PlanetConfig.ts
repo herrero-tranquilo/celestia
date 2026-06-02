@@ -25,6 +25,8 @@ export interface PlanetConfig {
   lonOffset: number;
   axialTilt: number;
   orbitRadiusAU: number;      // 태양으로부터의 공전 반지름 (AU)
+  orbitAngularSpeed: number;  // 공전 각속도 (rad/s)
+  orbitPhase?: number;        // 초기 공전 위상 (rad), 기본값 0
   modelUrl?: string;
   defaultLat: number;
   defaultLon: number;

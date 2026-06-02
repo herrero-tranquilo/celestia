@@ -11,7 +11,8 @@ import { fetchGpsOrbits } from '@/entities/satellite';
 import { makeSyntheticOrbits } from './makeSyntheticOrbits.js';
 import type { PlanetConfig } from './PlanetConfig.js';
 
-const MOON_ANGULAR_SPEED = (2 * Math.PI) / (27.32 * 24 * 3600); // 27.32일 공전 주기
+const EARTH_ORBIT_ANGULAR_SPEED = (2 * Math.PI) / (365.25 * 24 * 3600); // 365.25일 공전 주기
+const MOON_ANGULAR_SPEED        = (2 * Math.PI) / (27.32  * 24 * 3600); // 27.32일 공전 주기
 
 export const EARTH: PlanetConfig = {
   name:         'Earth',
@@ -20,7 +21,8 @@ export const EARTH: PlanetConfig = {
   angularSpeed: EARTH_ANGULAR_SPEED,
   lonOffset:    92.44,
   axialTilt:     23.44 * Math.PI / 180,
-  orbitRadiusAU: 1.0,
+  orbitRadiusAU:      1.0,
+  orbitAngularSpeed:  EARTH_ORBIT_ANGULAR_SPEED,
   modelUrl:      '/earth.glb',
   defaultLat:   37.57,
   defaultLon:   126.98,

@@ -1,6 +1,7 @@
 import type { PlanetConfig } from './PlanetConfig.js';
 
-const MARS_ANGULAR_SPEED   = (2 * Math.PI) / 88642;              // 24h 37m 22s
+const MARS_ORBIT_ANGULAR_SPEED = (2 * Math.PI) / (686.97 * 24 * 3600); // 686.97일 공전 주기
+const MARS_ANGULAR_SPEED       = (2 * Math.PI) / 88642;                // 자전: 24h 37m 22s
 const PHOBOS_ANGULAR_SPEED = (2 * Math.PI) / (7.65  * 3600);    // 7.65h 공전 주기
 const DEIMOS_ANGULAR_SPEED = (2 * Math.PI) / (30.3  * 3600);    // 30.3h 공전 주기
 
@@ -14,7 +15,8 @@ export const MARS: PlanetConfig = {
   angularSpeed: MARS_ANGULAR_SPEED,
   lonOffset:    0,
   axialTilt:     25.19 * Math.PI / 180,
-  orbitRadiusAU: 1.524,
+  orbitRadiusAU:      1.524,
+  orbitAngularSpeed:  MARS_ORBIT_ANGULAR_SPEED,
   modelUrl:      '/mars.glb',
   defaultLat:   0,
   defaultLon:   0,

@@ -6,9 +6,11 @@ import { SUN_SCENE_RADIUS, SUN_SCENE_DISTANCE } from '@/shared/config/constants.
 
 export { SUN_SCENE_DISTANCE as SUN_DISTANCE };
 
-export function addLights(scene: THREE.Scene): THREE.DirectionalLight {
+export function addLights(scene: THREE.Scene): THREE.PointLight {
   scene.add(new THREE.AmbientLight(0x223344, 1.2));
-  const sunLight = new THREE.DirectionalLight(0xffeedd, 4);
+  // 태양은 원점 → PointLight로 모든 방향 행성을 올바르게 조명
+  const sunLight = new THREE.PointLight(0xffeedd, 4, 0, 0); // distance=0: 무한 도달, decay=0: 거리 감쇠 없음
+  sunLight.position.set(0, 0, 0);
   scene.add(sunLight);
   return sunLight;
 }
@@ -143,12 +145,12 @@ export function createEquatorLine(parent: THREE.Object3D, sceneRadius: number): 
   parent.add(line);
 }
 
-export function createPlanetLabel(scene: THREE.Scene, name: string, sceneRadius: number, offset: THREE.Vector3): CSS2DObject {
+export function createPlanetLabel(parent: THREE.Object3D, name: string, sceneRadius: number): CSS2DObject {
   const div = document.createElement('div');
   div.textContent = name;
   div.className = 'planet-label';
   const label = new CSS2DObject(div);
-  label.position.set(offset.x, sceneRadius * 1.45, offset.z);
-  scene.add(label);
+  label.position.set(0, sceneRadius * 1.45, 0);
+  parent.add(label);
   return label;
 }

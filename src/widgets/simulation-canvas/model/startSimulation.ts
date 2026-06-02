@@ -76,9 +76,13 @@ export async function startSimulation(
   initialActivePlanet: PlanetConfig,
   { getNoise, getTimeScale, getAutoTarget, onFrameData, onTargetSet }: import('./types.js').SimCallbacks,
 ): Promise<import('./types.js').SimHandle> {
-  const planetPositions = new Map<string, THREE.Vector3>(
-    planets.map(p => [p.name, new THREE.Vector3(p.orbitRadiusAU * SUN_SCENE_DISTANCE, 0, 0)]),
-  );
+  const t0 = computeInitialSimTime();
+
+  function planetOrbitPos(p: PlanetConfig, t_val: number): THREE.Vector3 {
+    const angle = p.orbitAngularSpeed * t_val + (p.orbitPhase ?? 0);
+    const r     = p.orbitRadiusAU * SUN_SCENE_DISTANCE;
+    return new THREE.Vector3(r * Math.cos(angle), 0, r * Math.sin(angle));
+  }
 
   const allOrbits = await Promise.all(
     planets.map(async p =>
@@ -104,32 +108,36 @@ export async function startSimulation(
   canvas.parentElement?.appendChild(labelRenderer.domElement);
 
   const scene  = new THREE.Scene();
-  const initialPos = (planetPositions.get(initialActivePlanet.name) ?? new THREE.Vector3()).clone();
+  const clock  = new THREE.Clock();
+  let t        = t0;
+
+  const initialPos = planetOrbitPos(initialActivePlanet, t);
+
+  // 태양 반대 방향(Anti-Sun)에서 행성을 바라보는 카메라 위치 계산
+  function antiSunCameraPos(planetPos: THREE.Vector3): THREE.Vector3 {
+    const awayFromSun = planetPos.clone().normalize();
+    return planetPos.clone().addScaledVector(awayFromSun, 660).setY(280);
+  }
+
   const camera = new THREE.PerspectiveCamera(55, w0 / h0, 1, 5_000_000);
-  // 태양은 -X 방향 → 카메라를 +X 쪽에 두면 지구 너머 태양을 바라보게 됨
-  camera.position.set(initialPos.x + 660, initialPos.y + 280, initialPos.z);
+  camera.position.copy(antiSunCameraPos(initialPos));
 
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.06;
-  controls.minDistance   = 160;
-  controls.maxDistance   = 3600;
+  controls.enableDamping  = true;
+  controls.dampingFactor  = 0.06;
+  controls.minDistance    = 160;
+  controls.maxDistance    = 3600;
   controls.target.copy(initialPos);
 
-  const clock = new THREE.Clock();
-  let t = computeInitialSimTime();
-
   // ── 정적 씬 오브젝트 ──────────────────────────────────────
-  const sunLight = addLights(scene);
-  // 태양은 원점(0,0,0), 행성들은 +X 방향 → 빛은 -X에서 +X 방향으로
-  sunLight.position.set(-1, 0, 0);
+  addLights(scene);
 
   createStarField(scene);
   createSun(scene);
 
   // ── 행성별 씬 구성 ────────────────────────────────────────
   const planetSatScenes: PlanetSatScene[] = planets.map((p, i) => {
-    const offset = planetPositions.get(p.name)!;
+    const offset = planetOrbitPos(p, t);;
 
     // tiltGroup: 황도 기준 자전축 기울기 적용
     const { tiltGroup, spinGroup } = createPlanet(p);
@@ -167,7 +175,7 @@ export async function startSimulation(
       };
     }
 
-    const label = createPlanetLabel(scene, p.name, p.sceneRadius, offset);
+    const label = createPlanetLabel(tiltGroup, p.name, p.sceneRadius);
     label.visible = (p.name === initialActivePlanet.name);
 
     return { config: p, offset, tiltGroup, spinGroup, label, artificial, natural };
@@ -233,8 +241,14 @@ export async function startSimulation(
     const simDt = dt * getTimeScale();
     t += simDt;
 
-    // 모든 행성 자전 + 위성 위치 업데이트
+    // 활성 행성의 공전 이동량만큼 카메라도 평행이동 (maxDistance 제한 위반 방지)
+    const prevActivePlanetPos = activeSatScene.offset.clone();
+
+    // 모든 행성 공전·자전 + 위성 위치 업데이트
     for (const pss of planetSatScenes) {
+      pss.offset.copy(planetOrbitPos(pss.config, t));
+      pss.tiltGroup.position.copy(pss.offset);
+
       pss.spinGroup.rotation.y = pss.config.angularSpeed * t;
 
       pss.artificial?.orbits.forEach((orbit, i) => {
@@ -303,6 +317,10 @@ export async function startSimulation(
       }
     }
 
+    // 지구 이동량만큼 카메라 평행이동 → 상대 위치 유지, 회전 자유도 보존
+    camera.position.add(activeSatScene.offset).sub(prevActivePlanetPos);
+
+    controls.target.copy(activeSatScene.offset);
     controls.update();
     renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
@@ -359,7 +377,7 @@ export async function startSimulation(
       activeSatScene.label.visible = true;
 
       const o = activeSatScene.offset;
-      camera.position.set(o.x + 660, o.y + 280, o.z);
+      camera.position.copy(antiSunCameraPos(o));
       controls.target.copy(o);
     },
   };
