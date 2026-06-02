@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { PlanetConfig } from '@/entities/planet';
 import { SUN_SCENE_RADIUS, SUN_SCENE_DISTANCE } from '@/shared/config/constants.js';
 
@@ -133,4 +134,14 @@ export function createEquatorLine(parent: THREE.Object3D, sceneRadius: number): 
   );
   line.scale.setScalar(sceneRadius * 1.01);
   parent.add(line);
+}
+
+export function createPlanetLabel(scene: THREE.Scene, name: string, sceneRadius: number, offset: THREE.Vector3): CSS2DObject {
+  const div = document.createElement('div');
+  div.textContent = name;
+  div.className = 'planet-label';
+  const label = new CSS2DObject(div);
+  label.position.set(offset.x, sceneRadius * 1.45, offset.z);
+  scene.add(label);
+  return label;
 }

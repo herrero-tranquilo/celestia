@@ -1,3 +1,14 @@
+/* ─── 행성 이름 레이블 ──────────────────────────────── */
+.planet-label {
+  color: #e8f4ff;
+  font-size: 14px;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 1), 0 0 2px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  user-select: none;
+}
+
 /* ─── 레이아웃 ──────────────────────────────────────── */
 .app {
   position: relative;

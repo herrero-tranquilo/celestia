@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import type { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { trilaterate3D } from '@/features/trilateration';
 import { geoToLocal } from './geoToLocal.js';
 import type { SatelliteOrbit } from '@/entities/satellite';
@@ -19,6 +21,7 @@ import {
   createSun,
   createPlanet,
   createEquatorLine,
+  createPlanetLabel,
 } from './sceneObjects.js';
 import {
   makeSatColors,
@@ -61,6 +64,7 @@ interface PlanetSatScene {
   offset:      THREE.Vector3;
   tiltGroup:   THREE.Group;   // 황도 기준 틸트 그룹 (모든 행성 오브젝트의 부모)
   spinGroup:   THREE.Group;   // 자전 그룹
+  label:       CSS2DObject;
   artificial?: ArtificialSatSystem;
   natural?:    NaturalSatSystem;
 }
@@ -93,6 +97,11 @@ export async function startSimulation(
   renderer.setSize(w0, h0, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
+
+  const labelRenderer = new CSS2DRenderer();
+  labelRenderer.setSize(w0, h0);
+  labelRenderer.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+  canvas.parentElement?.appendChild(labelRenderer.domElement);
 
   const scene  = new THREE.Scene();
   const initialPos = (planetPositions.get(initialActivePlanet.name) ?? new THREE.Vector3()).clone();
@@ -157,21 +166,27 @@ export async function startSimulation(
       };
     }
 
-    return { config: p, offset, tiltGroup, spinGroup, artificial, natural };
+    const label = createPlanetLabel(scene, p.name, p.sceneRadius, offset);
+    label.visible = (p.name === initialActivePlanet.name);
+
+    return { config: p, offset, tiltGroup, spinGroup, label, artificial, natural };
   });
 
   let activeSatScene = planetSatScenes.find(s => s.config.name === initialActivePlanet.name)!;
   let manualTargetLocal: THREE.Vector3 | null = null;
 
-  // 초기 활성 행성 외 시뮬 오브젝트 숨기기
+  // 초기 활성 행성 외 오브젝트 숨기기
   for (const pss of planetSatScenes) {
-    if (pss === activeSatScene || !pss.artificial) continue;
-    const a = pss.artificial;
-    a.rangeSpheres.forEach(m => { m.visible = false; });
-    a.signalLines.forEach(m  => { m.visible = false; });
-    a.trueMesh.visible = false;
-    a.estMesh.visible  = false;
-    a.errLine.visible  = false;
+    if (pss === activeSatScene) continue;
+    if (pss.artificial) {
+      const a = pss.artificial;
+      a.rangeSpheres.forEach(m => { m.visible = false; });
+      a.signalLines.forEach(m  => { m.visible = false; });
+      a.trueMesh.visible = false;
+      a.estMesh.visible  = false;
+      a.errLine.visible  = false;
+    }
+    pss.natural?.meshes.forEach(m => { m.visible = false; });
   }
 
   function getDefaultPosition(t_val: number) {
@@ -289,6 +304,7 @@ export async function startSimulation(
 
     controls.update();
     renderer.render(scene, camera);
+    labelRenderer.render(scene, camera);
   }
 
   const resizeObserver = new ResizeObserver((entries) => {
@@ -297,6 +313,7 @@ export async function startSimulation(
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    labelRenderer.setSize(width, height);
   });
   resizeObserver.observe(canvas);
 
@@ -310,6 +327,7 @@ export async function startSimulation(
       canvas.removeEventListener('dblclick', handleDblClick);
       controls.dispose();
       renderer.dispose();
+      labelRenderer.domElement.remove();
     },
     setGeoTarget(lat: number, lon: number) {
       const { sceneRadius, lonOffset } = activeSatScene.config;
@@ -327,6 +345,8 @@ export async function startSimulation(
         prevArt.estMesh.visible  = false;
         prevArt.errLine.visible  = false;
       }
+      activeSatScene.natural?.meshes.forEach(m => { m.visible = false; });
+      activeSatScene.label.visible = false;
 
       activeSatScene = newSatScene;
       manualTargetLocal = null;
@@ -334,6 +354,8 @@ export async function startSimulation(
       if (activeSatScene.artificial) {
         activeSatScene.artificial.trueMesh.visible = true;
       }
+      activeSatScene.natural?.meshes.forEach(m => { m.visible = true; });
+      activeSatScene.label.visible = true;
 
       const o = activeSatScene.offset;
       camera.position.set(o.x, o.y + 280, o.z + 660);
