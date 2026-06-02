@@ -66,6 +66,13 @@ export function createSun(scene: THREE.Scene): THREE.Group {
     sunGroup.add(model);
   }, undefined, (err) => console.warn('sun model 로드 실패', err));
 
+  const div = document.createElement('div');
+  div.textContent = 'Sun';
+  div.className = 'planet-label';
+  const label = new CSS2DObject(div);
+  label.position.set(0, SUN_SCENE_RADIUS * 1.15, 0);
+  sunGroup.add(label);
+
   return sunGroup;
 }
 
