@@ -1,6 +1,7 @@
 # Celestia — Claude Instructions
 
 - 개발 서버(npm run dev, vite 등)를 자동으로 실행하지 않는다. UI 확인이 필요하면 사용자에게 직접 실행을 요청한다.
+- git commit은 사용자가 명시적으로 요청할 때만 실행한다. 작업이 완료되어도 자동으로 커밋하지 않는다.
 
 # 개발 방식
 
