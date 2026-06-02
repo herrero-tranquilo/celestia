@@ -76,7 +76,7 @@ export async function startSimulation(
   const w0 = canvas.clientWidth  || 800;
   const h0 = canvas.clientHeight || 600;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, canvas });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, canvas, logarithmicDepthBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w0, h0, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -84,7 +84,7 @@ export async function startSimulation(
 
   const scene  = new THREE.Scene();
   const initialPos = (planetPositions.get(initialActivePlanet.name) ?? new THREE.Vector3()).clone();
-  const camera = new THREE.PerspectiveCamera(55, w0 / h0, 1, 8000);
+  const camera = new THREE.PerspectiveCamera(55, w0 / h0, 1, 5_000_000);
   camera.position.set(initialPos.x, initialPos.y + 280, initialPos.z + 660);
 
   const controls = new OrbitControls(camera, canvas);

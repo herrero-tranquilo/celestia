@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { PlanetConfig } from '@/entities/planet';
+import { SUN_SCENE_RADIUS, SUN_SCENE_DISTANCE } from '@/shared/config/constants.js';
 
-const SUN_R = 350;
-
-export const SUN_DISTANCE = 2300;
+export { SUN_SCENE_DISTANCE as SUN_DISTANCE };
 
 export function addLights(scene: THREE.Scene): THREE.DirectionalLight {
   scene.add(new THREE.AmbientLight(0x223344, 1.2));
@@ -23,11 +22,11 @@ export function createStarField(scene: THREE.Scene): void {
 
 export function createSun(scene: THREE.Scene, dir: { x: number; y: number; z: number }): THREE.Group {
   const sunGroup = new THREE.Group();
-  sunGroup.position.set(dir.x, dir.y, dir.z).multiplyScalar(SUN_DISTANCE);
+  sunGroup.position.set(dir.x, dir.y, dir.z).multiplyScalar(SUN_SCENE_DISTANCE);
   scene.add(sunGroup);
 
   const sun = new THREE.Mesh(
-    new THREE.SphereGeometry(SUN_R, 48, 48),
+    new THREE.SphereGeometry(SUN_SCENE_RADIUS, 32, 32),
     new THREE.MeshBasicMaterial({ color: 0xfff1b8 }),
   );
   sunGroup.add(sun);
@@ -36,9 +35,9 @@ export function createSun(scene: THREE.Scene, dir: { x: number; y: number; z: nu
   for (let i = 0; i < 450; i++) {
     const theta = Math.random() * 2 * Math.PI;
     const z     = Math.random() * 2 - 1;
-    const r     = Math.sqrt(1 - z * z) * SUN_R * 1.015;
+    const r     = Math.sqrt(1 - z * z) * SUN_SCENE_RADIUS * 1.015;
     speckles[i * 3]     = r * Math.cos(theta);
-    speckles[i * 3 + 1] = z * SUN_R * 1.015;
+    speckles[i * 3 + 1] = z * SUN_SCENE_RADIUS * 1.015;
     speckles[i * 3 + 2] = r * Math.sin(theta);
   }
   const speckleGeo = new THREE.BufferGeometry();
@@ -53,7 +52,7 @@ export function createSun(scene: THREE.Scene, dir: { x: number; y: number; z: nu
     const size  = box.getSize(new THREE.Vector3()).length();
     if (size > 0) {
       model.position.sub(box.getCenter(new THREE.Vector3()));
-      model.scale.setScalar((SUN_R * 2) / size);
+      model.scale.setScalar((SUN_SCENE_RADIUS * 2) / size);
     }
     model.traverse((child) => {
       const mesh = child as THREE.Mesh;

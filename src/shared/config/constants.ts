@@ -14,6 +14,17 @@ export const GMST_J2000_RAD = 4.894961213; // 280.46° → rad
 // earthRotationAngle(t) = t × ω_Earth 가 현재 GMST와 일치하도록 하는 시간 오프셋 (s).
 export const GMST_J2000_S = GMST_J2000_RAD / EARTH_ANGULAR_SPEED;
 
+// ── 씬 스케일 ─────────────────────────────────────────────────
+// 지구 sceneRadius=100 기준. 1 scene unit = 63.71 km
+export const EARTH_SCENE_RADIUS  = 100;
+export const SCENE_KM_PER_UNIT   = EARTH_RADIUS_KM / EARTH_SCENE_RADIUS;
+
+// ── 태양 ──────────────────────────────────────────────────────
+export const SUN_RADIUS_KM    = 696_000;                                   // 태양 반지름 (km)
+export const SUN_DISTANCE_KM  = 149_597_870;                               // 지구-태양 평균 거리, 1 AU (km)
+export const SUN_SCENE_RADIUS  = Math.round(SUN_RADIUS_KM   / SCENE_KM_PER_UNIT); // ~10,922 scene units
+export const SUN_SCENE_DISTANCE = Math.round(SUN_DISTANCE_KM / SCENE_KM_PER_UNIT); // ~2,348,000 scene units
+
 // ── GPS ───────────────────────────────────────────────────────
 export const GPS_ORBIT_PERIOD    = 11 * 3600 + 58 * 60;             // 공전 주기: 11h 58m (s)
 export const GPS_ORBIT_RADIUS_KM = 26560;                            // 궤도 반지름 ≈ 지구 반지름 × 4.17 (km)
