@@ -1,10 +1,9 @@
 import { useState, useRef, useCallback, type MutableRefObject } from 'react';
 import type { FrameData, SimHandle } from '@/widgets/simulation-canvas';
 import SimCanvas from '@/widgets/simulation-canvas';
-import { EARTH, MARS } from '@/entities/planet';
+import { EARTH } from '@/entities/planet';
 import type { PlanetConfig } from '@/entities/planet';
-
-const ALL_PLANETS: PlanetConfig[] = [EARTH, MARS];
+import { SOLAR_SYSTEM } from '@/entities/star-system';
 import HUD from '@/widgets/hud';
 import Controls from '@/widgets/controls';
 import TitleBadge from '@/widgets/title-badge';
@@ -38,7 +37,7 @@ export default function App() {
   return (
     <div className="app">
       <SimCanvas
-        planets={ALL_PLANETS}
+        planets={SOLAR_SYSTEM.planets}
         planet={planet}
         noiseLevelRef={noiseLevelRef}
         timeScaleRef={timeScaleRef}

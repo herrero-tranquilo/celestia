@@ -5,6 +5,7 @@
 **현재 entity 목록**
 - `satellite/` — GPS 위성: CelesTrak TLE fetch·파싱, `{ inc, raan, phase, speed }` 궤도 요소
 - `planet/` — 행성 설정: `PlanetConfig` 타입, Earth·Mars 프리셋, `makeSyntheticOrbits` 팩토리
+- `star-system/` — 항성계: `StarConfig`·`StarSystemConfig` 타입, `SUN`·`SOLAR_SYSTEM` 프리셋
 
 **구조**
 ```

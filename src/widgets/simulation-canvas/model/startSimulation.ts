@@ -106,7 +106,8 @@ export async function startSimulation(
   const scene  = new THREE.Scene();
   const initialPos = (planetPositions.get(initialActivePlanet.name) ?? new THREE.Vector3()).clone();
   const camera = new THREE.PerspectiveCamera(55, w0 / h0, 1, 5_000_000);
-  camera.position.set(initialPos.x, initialPos.y + 280, initialPos.z + 660);
+  // 태양은 -X 방향 → 카메라를 +X 쪽에 두면 지구 너머 태양을 바라보게 됨
+  camera.position.set(initialPos.x + 660, initialPos.y + 280, initialPos.z);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -358,7 +359,7 @@ export async function startSimulation(
       activeSatScene.label.visible = true;
 
       const o = activeSatScene.offset;
-      camera.position.set(o.x, o.y + 280, o.z + 660);
+      camera.position.set(o.x + 660, o.y + 280, o.z);
       controls.target.copy(o);
     },
   };
