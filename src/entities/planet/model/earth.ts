@@ -11,6 +11,8 @@ import { fetchGpsOrbits } from '@/entities/satellite';
 import { makeSyntheticOrbits } from './makeSyntheticOrbits.js';
 import type { PlanetConfig } from './PlanetConfig.js';
 
+const MOON_ANGULAR_SPEED = (2 * Math.PI) / (27.32 * 24 * 3600); // 27.32일 공전 주기
+
 export const EARTH: PlanetConfig = {
   name:         'Earth',
   radiusKm:     EARTH_RADIUS_KM,
@@ -21,7 +23,7 @@ export const EARTH: PlanetConfig = {
   modelUrl:     '/earth.glb',
   defaultLat:   37.57,
   defaultLon:   126.98,
-  constellation: {
+  artificialSatellites: {
     fetchOrbits: fetchGpsOrbits,
     makeSyntheticOrbits: () => makeSyntheticOrbits({
       planeCount:     GPS_PLANE_COUNT,
@@ -31,4 +33,16 @@ export const EARTH: PlanetConfig = {
     }),
     orbitRadiusKm: GPS_ORBIT_RADIUS_KM,
   },
+  naturalSatellites: [
+    {
+      name:         'Moon',
+      sceneRadius:  14,
+      sceneOrbitR:  430,
+      angularSpeed: MOON_ANGULAR_SPEED,
+      inclination:  5.14 * Math.PI / 180,
+      raan:         0,
+      phase:        0,
+      color:        0xb8b8b8,
+    },
+  ],
 };

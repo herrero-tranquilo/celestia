@@ -1,16 +1,15 @@
-import { makeSyntheticOrbits } from './makeSyntheticOrbits.js';
 import type { PlanetConfig } from './PlanetConfig.js';
 
-const MARS_RADIUS_KM      = 3389.5;
-const MARS_ROTATION_S     = 88642;                                       // 24h 37m 22s
-const MARS_ANGULAR_SPEED  = (2 * Math.PI) / MARS_ROTATION_S;
-const MARS_ORBIT_RADIUS_KM = 14140;                                      // GPS 비율 스케일
-const MARS_SAT_PERIOD_S   = 51038;                                       // 케플러 법칙 근사
-const MARS_SAT_SPEED      = (2 * Math.PI) / MARS_SAT_PERIOD_S;
+const MARS_ANGULAR_SPEED   = (2 * Math.PI) / 88642;              // 24h 37m 22s
+const PHOBOS_ANGULAR_SPEED = (2 * Math.PI) / (7.65  * 3600);    // 7.65h 공전 주기
+const DEIMOS_ANGULAR_SPEED = (2 * Math.PI) / (30.3  * 3600);    // 30.3h 공전 주기
+
+// 화성 sceneRadius=100, radiusKm=3389.5 → 1 scene unit = 33.895 km
+const MARS_SCENE_PER_KM = 100 / 3389.5;
 
 export const MARS: PlanetConfig = {
   name:         'Mars',
-  radiusKm:     MARS_RADIUS_KM,
+  radiusKm:     3389.5,
   sceneRadius:  100,
   angularSpeed: MARS_ANGULAR_SPEED,
   lonOffset:    0,
@@ -18,13 +17,26 @@ export const MARS: PlanetConfig = {
   modelUrl:     '/mars.glb',
   defaultLat:   0,
   defaultLon:   0,
-  constellation: {
-    makeSyntheticOrbits: () => makeSyntheticOrbits({
-      planeCount:     6,
-      satsPerPlane:   4,
-      inclinationDeg: 55,
-      angularSpeed:   MARS_SAT_SPEED,
-    }),
-    orbitRadiusKm: MARS_ORBIT_RADIUS_KM,
-  },
+  naturalSatellites: [
+    {
+      name:         'Phobos',
+      sceneRadius:  3,
+      sceneOrbitR:  Math.round(9376  * MARS_SCENE_PER_KM),  // ~277
+      angularSpeed: PHOBOS_ANGULAR_SPEED,
+      inclination:  1.08 * Math.PI / 180,
+      raan:         0,
+      phase:        0,
+      color:        0x8b7355,
+    },
+    {
+      name:         'Deimos',
+      sceneRadius:  2,
+      sceneOrbitR:  Math.round(23463 * MARS_SCENE_PER_KM),  // ~692
+      angularSpeed: DEIMOS_ANGULAR_SPEED,
+      inclination:  1.79 * Math.PI / 180,
+      raan:         0,
+      phase:        Math.PI,
+      color:        0x9e8e75,
+    },
+  ],
 };

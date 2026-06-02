@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SatelliteOrbit } from '@/entities/satellite';
+import type { NaturalSatelliteConfig } from '@/entities/planet';
 
 export function makeSatColors(count: number): number[] {
   return Array.from({ length: count }, (_, i) =>
@@ -20,6 +21,24 @@ function orbitPoint(orbitR: number, inc: number, raan: number, u: number): THREE
 
 export function satPosition(orbitR: number, orbit: SatelliteOrbit, t: number): THREE.Vector3 {
   return orbitPoint(orbitR, orbit.inc, orbit.raan, orbit.phase + orbit.speed * t);
+}
+
+export function naturalSatPosition(config: NaturalSatelliteConfig, t: number): THREE.Vector3 {
+  return orbitPoint(config.sceneOrbitR, config.inclination, config.raan, config.phase + config.angularSpeed * t);
+}
+
+export function createNaturalSatMeshes(
+  scene: THREE.Scene,
+  configs: NaturalSatelliteConfig[],
+): THREE.Mesh[] {
+  return configs.map(config => {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(config.sceneRadius, 24, 24),
+      new THREE.MeshPhongMaterial({ color: config.color, shininess: 5 }),
+    );
+    scene.add(mesh);
+    return mesh;
+  });
 }
 
 export function createOrbitLines(

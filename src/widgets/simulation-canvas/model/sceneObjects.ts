@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { PlanetConfig } from '@/entities/planet';
 
-const SUN_R  = 350;
-const MOON_R = 14;
+const SUN_R = 350;
 
 export const SUN_DISTANCE = 2300;
 
@@ -69,36 +68,6 @@ export function createSun(scene: THREE.Scene, dir: { x: number; y: number; z: nu
   }, undefined, (err) => console.warn('sun model 로드 실패', err));
 
   return sunGroup;
-}
-
-export function createMoon(scene: THREE.Scene): THREE.Mesh {
-  const size = 256;
-  const cvs  = document.createElement('canvas');
-  cvs.width = cvs.height = size;
-  const ctx = cvs.getContext('2d')!;
-  ctx.fillStyle = '#9c9c9c';
-  ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 90; i++) {
-    const x = Math.random() * size, y = Math.random() * size;
-    const r = 3 + Math.random() * 18;
-    const s = 95 + Math.random() * 70;
-    const g = ctx.createRadialGradient(x, y, r * 0.18, x, y, r);
-    g.addColorStop(0, `rgba(${s-35},${s-35},${s-35},0.45)`);
-    g.addColorStop(0.55, `rgba(${s},${s},${s},0.22)`);
-    g.addColorStop(1, 'rgba(180,180,180,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, 2 * Math.PI);
-    ctx.fill();
-  }
-  const tex = new THREE.CanvasTexture(cvs);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const moon = new THREE.Mesh(
-    new THREE.SphereGeometry(MOON_R, 32, 32),
-    new THREE.MeshPhongMaterial({ color: 0xb8b8b8, map: tex, bumpMap: tex, bumpScale: 0.8, shininess: 2 }),
-  );
-  scene.add(moon);
-  return moon;
 }
 
 export function createPlanet(scene: THREE.Scene, planet: PlanetConfig): THREE.Group {

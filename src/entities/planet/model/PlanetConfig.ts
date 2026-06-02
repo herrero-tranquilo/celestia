@@ -6,6 +6,17 @@ export interface SatelliteConstellation {
   orbitRadiusKm: number;
 }
 
+export interface NaturalSatelliteConfig {
+  name: string;
+  sceneRadius: number;    // 렌더링 구체 반지름 (scene units)
+  sceneOrbitR: number;    // 궤도 반지름 (scene units)
+  angularSpeed: number;   // rad/s
+  inclination: number;    // rad
+  raan: number;           // rad
+  phase: number;          // 초기 위상 rad
+  color: number;          // 기본 색상 hex
+}
+
 export interface PlanetConfig {
   name: string;
   radiusKm: number;
@@ -16,5 +27,6 @@ export interface PlanetConfig {
   modelUrl?: string;
   defaultLat: number;
   defaultLon: number;
-  constellation: SatelliteConstellation;
+  artificialSatellites?: SatelliteConstellation;
+  naturalSatellites?: NaturalSatelliteConfig[];
 }

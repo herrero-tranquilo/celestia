@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { satPosition, makeSatColors } from './satSystem.js';
+import { satPosition, makeSatColors, naturalSatPosition } from './satSystem.js';
 import type { SatelliteOrbit } from '@/entities/satellite';
+import type { NaturalSatelliteConfig } from '@/entities/planet';
 
 const ORBIT_R = 417;
 
@@ -52,6 +53,41 @@ describe('satPosition', () => {
     const pos0 = satPosition(ORBIT_R, staticOrbit, 0);
     const pos1 = satPosition(ORBIT_R, staticOrbit, 99999);
     expect(pos0.distanceTo(pos1)).toBeCloseTo(0, 10);
+  });
+});
+
+const MOCK_NAT_SAT: NaturalSatelliteConfig = {
+  name: 'TestMoon',
+  sceneRadius: 10,
+  sceneOrbitR: 300,
+  angularSpeed: 1e-4,
+  inclination: 0.1,
+  raan: 0,
+  phase: 0,
+  color: 0xaaaaaa,
+};
+
+describe('naturalSatPosition', () => {
+  it('THREE.Vector3를 반환한다', () => {
+    expect(naturalSatPosition(MOCK_NAT_SAT, 0)).toBeInstanceOf(THREE.Vector3);
+  });
+
+  it('벡터 길이가 항상 sceneOrbitR이다', () => {
+    expect(naturalSatPosition(MOCK_NAT_SAT, 0).length()).toBeCloseTo(MOCK_NAT_SAT.sceneOrbitR, 5);
+    expect(naturalSatPosition(MOCK_NAT_SAT, 10000).length()).toBeCloseTo(MOCK_NAT_SAT.sceneOrbitR, 5);
+  });
+
+  it('t가 달라지면 위치가 달라진다', () => {
+    const p0 = naturalSatPosition(MOCK_NAT_SAT, 0);
+    const p1 = naturalSatPosition(MOCK_NAT_SAT, 10000);
+    expect(p0.distanceTo(p1)).toBeGreaterThan(0);
+  });
+
+  it('angularSpeed=0이면 t와 무관하게 같은 위치를 반환한다', () => {
+    const staticSat: NaturalSatelliteConfig = { ...MOCK_NAT_SAT, angularSpeed: 0 };
+    const p0 = naturalSatPosition(staticSat, 0);
+    const p1 = naturalSatPosition(staticSat, 99999);
+    expect(p0.distanceTo(p1)).toBeCloseTo(0, 10);
   });
 });
 
