@@ -1,1 +1,1 @@
-export { default } from './ui/TitleBadge.jsx';
+export { default } from './ui/TitleBadge.tsx';

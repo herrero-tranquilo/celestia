@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { startSimulation, type FrameData, type SimHandle } from '../model/startSimulation.js';
+import type { PlanetConfig } from '@/entities/planet';
 
 interface Props {
+  planet:         PlanetConfig;
   noiseLevelRef:  React.RefObject<number>;
   timeScaleRef:   React.RefObject<number>;
   autoTargetRef:  React.RefObject<boolean>;
@@ -10,7 +12,7 @@ interface Props {
   onSimReady?:    (handle: SimHandle) => void;
 }
 
-export default function SimCanvas({ noiseLevelRef, timeScaleRef, autoTargetRef, onFrameData, onTargetSet, onSimReady }: Props) {
+export default function SimCanvas({ planet, noiseLevelRef, timeScaleRef, autoTargetRef, onFrameData, onTargetSet, onSimReady }: Props) {
   const canvasRef      = useRef<HTMLCanvasElement>(null);
   const onFrameDataRef = useRef(onFrameData);
   const onTargetSetRef = useRef(onTargetSet);
@@ -25,7 +27,7 @@ export default function SimCanvas({ noiseLevelRef, timeScaleRef, autoTargetRef, 
     let sim: SimHandle | null = null;
     let cancelled = false;
 
-    startSimulation(canvas, {
+    startSimulation(canvas, planet, {
       getNoise:      () => noiseLevelRef.current!,
       getTimeScale:  () => timeScaleRef.current!,
       getAutoTarget: () => autoTargetRef.current!,
@@ -40,7 +42,7 @@ export default function SimCanvas({ noiseLevelRef, timeScaleRef, autoTargetRef, 
       cancelled = true;
       sim?.dispose();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [planet]); // planet이 바뀌면 시뮬레이션 재시작
 
   return (
     <canvas

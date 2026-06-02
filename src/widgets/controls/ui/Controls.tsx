@@ -1,25 +1,27 @@
 import { useState } from 'react';
-import { EARTH_RADIUS_KM } from '@/shared/config/constants.js';
+import { EARTH, MARS, type PlanetConfig } from '@/entities/planet';
 
-const KM_PER_UNIT = EARTH_RADIUS_KM / 100;
-const NOISE_MAX   = 3;
-const TIME_MIN    = 1;
-const TIME_MAX    = 86400;
+const NOISE_MAX = 3;
+const TIME_MIN  = 1;
+const TIME_MAX  = 86400;
+
+const PLANETS: PlanetConfig[] = [EARTH, MARS];
 
 type GeoState = 'idle' | 'loading' | 'error';
 
 interface Props {
+  planet:        PlanetConfig;
   noiseLevel:    number;
   timeScale:     number;
-  autoTarget:    boolean;
+  setPlanet:     (p: PlanetConfig) => void;
   setNoiseLevel: (v: number) => void;
   setTimeScale:  (v: number) => void;
-  setAutoTarget: (v: boolean) => void;
   onGeoTarget:   (lat: number, lon: number) => void;
 }
 
-export default function Controls({ noiseLevel, timeScale, autoTarget, setNoiseLevel, setTimeScale, setAutoTarget, onGeoTarget }: Props) {
-  const noiseKm   = Math.round(noiseLevel * KM_PER_UNIT);
+export default function Controls({ planet, noiseLevel, timeScale, setPlanet, setNoiseLevel, setTimeScale, onGeoTarget }: Props) {
+  const kmPerUnit = planet.radiusKm / planet.sceneRadius;
+  const noiseKm   = Math.round(noiseLevel * kmPerUnit);
   const clampTime = (v: number) => Math.min(Math.max(Math.round(v), TIME_MIN), TIME_MAX);
 
   const [geoState, setGeoState] = useState<GeoState>('idle');
@@ -45,6 +47,18 @@ export default function Controls({ noiseLevel, timeScale, autoTarget, setNoiseLe
 
   return (
     <div className="controls">
+      <div className="ctrl-group">
+        <label>PLANET</label>
+        <select
+          value={planet.name}
+          onChange={(e) => setPlanet(PLANETS.find(p => p.name === e.target.value) ?? EARTH)}
+        >
+          {PLANETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+        </select>
+      </div>
+
+      <div className="ctrl-sep" />
+
       <div className="ctrl-group">
         <label>NOISE</label>
         <input
@@ -82,24 +96,9 @@ export default function Controls({ noiseLevel, timeScale, autoTarget, setNoiseLe
       <div className="ctrl-sep" />
 
       <div className="ctrl-group">
-        <input
-          type="checkbox"
-          id="auto-target"
-          checked={autoTarget}
-          onChange={(e) => setAutoTarget(e.target.checked)}
-        />
-        <label htmlFor="auto-target" style={{ cursor: 'pointer', pointerEvents: 'auto' }}>
-          AUTO TARGET
-        </label>
-      </div>
-
-      <div className="ctrl-sep" />
-
-      <div className="ctrl-group">
         <button
           onClick={handleGeoClick}
           disabled={geoState === 'loading'}
-          style={{ pointerEvents: 'auto', cursor: geoState === 'loading' ? 'default' : 'pointer' }}
         >
           {GEO_LABEL[geoState]}
         </button>

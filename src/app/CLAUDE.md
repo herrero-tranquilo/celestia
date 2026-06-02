@@ -3,8 +3,8 @@
 앱 전역 진입점과 설정. **Slice 없음** — Segment만 사용한다.
 
 **여기에 두는 것**
-- 진입점 (`index.jsx`)
-- 루트 컴포넌트 (`App.jsx`) — widget 조합과 전역 상태 관리
+- 진입점 (`index.tsx`)
+- 루트 컴포넌트 (`App.tsx`) — widget 조합과 전역 상태 관리
 - 전역 스타일 (`App.css`)
 
 **금지**

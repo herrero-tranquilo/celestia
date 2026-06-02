@@ -3,18 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { trilaterate3D } from '@/features/trilateration';
 import { geoToLocal } from './geoToLocal.js';
-import { fetchGpsOrbits, type SatelliteOrbit } from '@/entities/satellite';
-import {
-  EARTH_RADIUS_KM,
-  EARTH_ANGULAR_SPEED,
-  GMST_J2000_S,
-  GPS_ORBIT_RADIUS_KM,
-  GPS_ANGULAR_SPEED,
-  GPS_INCLINATION_DEG,
-  GPS_PLANE_COUNT,
-  GPS_SATS_PER_PLANE,
-  MIN_ELEVATION_RAD as MIN_ELEVATION,
-} from '@/shared/config/constants.js';
+import type { SatelliteOrbit } from '@/entities/satellite';
+import type { PlanetConfig } from '@/entities/planet';
+import { GMST_J2000_S, MIN_ELEVATION_RAD as MIN_ELEVATION } from '@/shared/config/constants.js';
 import { sunDirection, moonDirection } from '@/shared/lib/astronomy.js';
 
 export interface GeoCoords {
@@ -52,29 +43,11 @@ export interface SimHandle {
   setGeoTarget: (lat: number, lon: number) => void;
 }
 
-const EARTH_R      = 100;
-export const KM_PER_UNIT = EARTH_RADIUS_KM / EARTH_R;
-const LON_OFFSET   = 92.44;
-const ORBIT_R      = Math.round(GPS_ORBIT_RADIUS_KM / EARTH_RADIUS_KM * EARTH_R);
-const SUN_R        = EARTH_R * 3.5;
+const SUN_R        = 350;
 const SUN_DISTANCE = 2300;
 const MOON_R       = 14;
 const MOON_ORBIT_R = 430;
-const Y_AXIS = new THREE.Vector3(0, 1, 0);
-
-// ─── 합성 궤도 ───────────────────────────────────────────────
-function makeSyntheticOrbits(): SatelliteOrbit[] {
-  return Array.from({ length: GPS_PLANE_COUNT * GPS_SATS_PER_PLANE }, (_, i) => {
-    const plane = Math.floor(i / GPS_SATS_PER_PLANE);
-    const slot  = i % GPS_SATS_PER_PLANE;
-    return {
-      inc:   GPS_INCLINATION_DEG * Math.PI / 180,
-      raan:  (plane * 2 * Math.PI) / GPS_PLANE_COUNT,
-      phase: (slot  * 2 * Math.PI) / GPS_SATS_PER_PLANE + plane * 0.34,
-      speed: GPS_ANGULAR_SPEED,
-    };
-  });
-}
+const Y_AXIS       = new THREE.Vector3(0, 1, 0);
 
 function computeInitialSimTime() {
   const J2000_UTC = Date.UTC(2000, 0, 1, 12, 0, 0);
@@ -176,50 +149,53 @@ function createMoon(scene: THREE.Scene) {
   return moon;
 }
 
-function createEarth(scene: THREE.Scene) {
-  const earthGroup = new THREE.Group();
-  scene.add(earthGroup);
+function createPlanet(scene: THREE.Scene, planet: PlanetConfig) {
+  const { sceneRadius, modelUrl } = planet;
+  const planetGroup = new THREE.Group();
+  scene.add(planetGroup);
 
-  const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(EARTH_R, 64, 64),
+  const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(sceneRadius, 64, 64),
     new THREE.MeshPhongMaterial({ color: 0x1155aa, emissive: 0x001022, specular: 0x336688, shininess: 20 }),
   );
-  earthGroup.add(earth);
-  earthGroup.userData.hitTarget = earth;
+  planetGroup.add(sphere);
+  planetGroup.userData.hitTarget = sphere;
 
   const grid = new THREE.Mesh(
-    new THREE.SphereGeometry(EARTH_R + 0.4, 20, 16),
+    new THREE.SphereGeometry(sceneRadius + 0.4, 20, 16),
     new THREE.MeshBasicMaterial({ color: 0x224466, wireframe: true, transparent: true, opacity: 0.12 }),
   );
-  earthGroup.add(grid);
+  planetGroup.add(grid);
 
   const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(EARTH_R * 1.07, 32, 32),
+    new THREE.SphereGeometry(sceneRadius * 1.07, 32, 32),
     new THREE.MeshPhongMaterial({ color: 0x3366ff, transparent: true, opacity: 0.06, side: THREE.BackSide }),
   );
-  earthGroup.add(atmosphere);
+  planetGroup.add(atmosphere);
 
-  new GLTFLoader().load('/earth.glb', (gltf) => {
-    const model  = gltf.scene;
-    const box    = new THREE.Box3().setFromObject(model);
-    const size   = box.getSize(new THREE.Vector3());
-    const radius = Math.max(size.x, size.y, size.z) / 2;
-    if (radius > 0) {
-      const scale = EARTH_R / radius;
-      model.scale.setScalar(scale);
-      model.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-scale);
-    }
-    model.traverse((child) => { if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).raycast = () => {}; });
-    earth.visible = false;
-    grid.visible  = false;
-    atmosphere.visible = false;
-    earthGroup.add(model);
-  }, undefined, (err) => console.warn('earth model 로드 실패', err));
+  if (modelUrl) {
+    new GLTFLoader().load(modelUrl, (gltf) => {
+      const model  = gltf.scene;
+      const box    = new THREE.Box3().setFromObject(model);
+      const size   = box.getSize(new THREE.Vector3());
+      const radius = Math.max(size.x, size.y, size.z) / 2;
+      if (radius > 0) {
+        const scale = sceneRadius / radius;
+        model.scale.setScalar(scale);
+        model.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-scale);
+      }
+      model.traverse((child) => { if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).raycast = () => {}; });
+      sphere.visible     = false;
+      grid.visible       = false;
+      atmosphere.visible = false;
+      planetGroup.add(model);
+    }, undefined, (err) => console.warn('planet model 로드 실패', err));
+  }
 
-  return earthGroup;
+  return planetGroup;
 }
 
-function createEquatorLine(scene: THREE.Scene) {
+function createEquatorLine(scene: THREE.Scene, sceneRadius: number) {
   const pts = [];
   for (let u = 0; u <= 2 * Math.PI + 0.01; u += 0.02)
     pts.push(new THREE.Vector3(Math.cos(u), 0, Math.sin(u)));
@@ -227,31 +203,31 @@ function createEquatorLine(scene: THREE.Scene) {
     new THREE.BufferGeometry().setFromPoints(pts),
     new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
   );
-  line.scale.setScalar(EARTH_R * 1.01);
+  line.scale.setScalar(sceneRadius * 1.01);
   scene.add(line);
 }
 
 // ─── 궤도 역학 ───────────────────────────────────────────────
-function orbitPoint(inc: number, raan: number, u: number) {
+function orbitPoint(orbitR: number, inc: number, raan: number, u: number) {
   const [ci, si] = [Math.cos(inc), Math.sin(inc)];
   const [cr, sr] = [Math.cos(raan), Math.sin(raan)];
   const [cu, su] = [Math.cos(u), Math.sin(u)];
   return new THREE.Vector3(
-    ORBIT_R * (cr * cu - sr * su * ci),
-    ORBIT_R * su * si,
-    ORBIT_R * (sr * cu + cr * su * ci),
+    orbitR * (cr * cu - sr * su * ci),
+    orbitR * su * si,
+    orbitR * (sr * cu + cr * su * ci),
   );
 }
 
-function satPosition(orbit: SatelliteOrbit, t: number) {
-  return orbitPoint(orbit.inc, orbit.raan, orbit.phase + orbit.speed * t);
+function satPosition(orbitR: number, orbit: SatelliteOrbit, t: number) {
+  return orbitPoint(orbitR, orbit.inc, orbit.raan, orbit.phase + orbit.speed * t);
 }
 
-function createOrbitLines(scene: THREE.Scene, ORBITS: SatelliteOrbit[], SAT_COLORS: number[]) {
+function createOrbitLines(scene: THREE.Scene, orbitR: number, ORBITS: SatelliteOrbit[], SAT_COLORS: number[]) {
   ORBITS.forEach((orbit, i) => {
     const pts = [];
     for (let u = 0; u <= 2 * Math.PI + 0.01; u += 0.03)
-      pts.push(orbitPoint(orbit.inc, orbit.raan, u));
+      pts.push(orbitPoint(orbitR, orbit.inc, orbit.raan, u));
     scene.add(new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(pts),
       new THREE.LineBasicMaterial({ color: SAT_COLORS[i], transparent: true, opacity: 0.18 }),
@@ -321,29 +297,11 @@ function createErrorLine(scene: THREE.Scene): { errGeo: THREE.BufferGeometry; er
 }
 
 // ─── 위치 헬퍼 ───────────────────────────────────────────────
-function earthRotationAngle(t: number) {
-  return t * EARTH_ANGULAR_SPEED;
-}
-
-function earthFixedToWorld(localPos: THREE.Vector3, t: number) {
-  return localPos.clone().applyAxisAngle(Y_AXIS, earthRotationAngle(t));
-}
-
-function computeTruePosition(t: number): THREE.Vector3 {
-  const lat      = 37.57 * Math.PI / 180;
-  const modelLon = (126.98 - LON_OFFSET) * Math.PI / 180;
-  return new THREE.Vector3(
-    EARTH_R * Math.cos(lat) * Math.cos(modelLon),
-    EARTH_R * Math.sin(lat),
-    EARTH_R * Math.cos(lat) * Math.sin(modelLon),
-  ).applyAxisAngle(Y_AXIS, earthRotationAngle(t));
-}
-
-function worldToGeo(worldPos: THREE.Vector3, t: number): GeoCoords {
-  const ef  = worldPos.clone().applyAxisAngle(Y_AXIS, -earthRotationAngle(t));
+function worldToGeo(worldPos: THREE.Vector3, t: number, planet: PlanetConfig): GeoCoords {
+  const ef  = worldPos.clone().applyAxisAngle(Y_AXIS, -planet.angularSpeed * t);
   const r   = ef.length();
   const lat = Math.asin(THREE.MathUtils.clamp(ef.y / r, -1, 1)) * (180 / Math.PI);
-  const lon = (Math.atan2(ef.z, ef.x) * (180 / Math.PI) + LON_OFFSET + 180) % 360 - 180;
+  const lon = (Math.atan2(ef.z, ef.x) * (180 / Math.PI) + planet.lonOffset + 180) % 360 - 180;
   return { lat, lon };
 }
 
@@ -373,9 +331,14 @@ function formatUTC(t: number): string {
 // ─── 메인 진입점 ─────────────────────────────────────────────
 export async function startSimulation(
   canvas: HTMLCanvasElement,
+  planet: PlanetConfig,
   { getNoise, getTimeScale, getAutoTarget, onFrameData, onTargetSet }: SimCallbacks,
 ): Promise<SimHandle> {
-  const ORBITS     = (await fetchGpsOrbits()) ?? makeSyntheticOrbits();
+  const { sceneRadius, radiusKm, angularSpeed, lonOffset, constellation } = planet;
+  const KM_PER_UNIT = radiusKm / sceneRadius;
+  const ORBIT_R     = Math.round(constellation.orbitRadiusKm / radiusKm * sceneRadius);
+
+  const ORBITS = (await constellation.fetchOrbits?.()) ?? constellation.makeSyntheticOrbits();
   const SAT_COUNT  = ORBITS.length;
   const SAT_COLORS = Array.from({ length: SAT_COUNT }, (_, i) =>
     new THREE.Color().setHSL(i / SAT_COUNT, 0.9, 0.6).getHex(),
@@ -396,10 +359,10 @@ export async function startSimulation(
   camera.position.set(0, 280, 660);
 
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping  = true;
-  controls.dampingFactor  = 0.06;
-  controls.minDistance    = 160;
-  controls.maxDistance    = 3600;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.minDistance   = 160;
+  controls.maxDistance   = 3600;
 
   const clock = new THREE.Clock();
   let t = computeInitialSimTime();
@@ -409,11 +372,11 @@ export async function startSimulation(
   sunLight.position.set(initialDir.x, initialDir.y, initialDir.z).multiplyScalar(SUN_DISTANCE);
 
   createStarField(scene);
-  const sunGroup   = createSun(scene, initialDir);
-  const earthGroup = createEarth(scene);
-  createEquatorLine(scene);
+  const sunGroup    = createSun(scene, initialDir);
+  const planetGroup = createPlanet(scene, planet);
+  createEquatorLine(scene, sceneRadius);
   const moon         = createMoon(scene);
-  createOrbitLines(scene, ORBITS, SAT_COLORS);
+  createOrbitLines(scene, ORBIT_R, ORBITS, SAT_COLORS);
   const satMeshes    = createSatelliteMeshes(scene, ORBITS, SAT_COLORS);
   const rangeSpheres = createRangeSpheres(scene, ORBITS, SAT_COLORS);
   const signalLines  = createSignalLines(scene, ORBITS, SAT_COLORS);
@@ -422,9 +385,14 @@ export async function startSimulation(
 
   let manualTargetLocal: THREE.Vector3 | null = null;
 
+  function getDefaultPosition(t_val: number) {
+    return geoToLocal(planet.defaultLat, planet.defaultLon, sceneRadius, lonOffset)
+      .applyAxisAngle(Y_AXIS, angularSpeed * t_val);
+  }
+
   function getTargetPosition(t_val: number) {
-    if (getAutoTarget() || !manualTargetLocal) return computeTruePosition(t_val);
-    return earthFixedToWorld(manualTargetLocal, t_val);
+    if (getAutoTarget() || !manualTargetLocal) return getDefaultPosition(t_val);
+    return manualTargetLocal.clone().applyAxisAngle(Y_AXIS, angularSpeed * t_val);
   }
 
   function handleDblClick(event: MouseEvent) {
@@ -435,10 +403,10 @@ export async function startSimulation(
     );
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObject(earthGroup.userData.hitTarget, false)[0];
+    const hit = raycaster.intersectObject(planetGroup.userData.hitTarget, false)[0];
     if (!hit) return;
-    manualTargetLocal = hit.point.clone().normalize().multiplyScalar(EARTH_R)
-      .applyAxisAngle(Y_AXIS, -earthRotationAngle(t));
+    manualTargetLocal = hit.point.clone().normalize().multiplyScalar(sceneRadius)
+      .applyAxisAngle(Y_AXIS, -angularSpeed * t);
     onTargetSet();
   }
   canvas.addEventListener('dblclick', handleDblClick);
@@ -453,7 +421,7 @@ export async function startSimulation(
     t += simDt;
 
     const satPos = ORBITS.map((orbit, i) => {
-      const pos = satPosition(orbit, t);
+      const pos = satPosition(ORBIT_R, orbit, t);
       satMeshes[i].position.copy(pos);
       satMeshes[i].rotation.x += dt * 1.4;
       satMeshes[i].rotation.y += dt * 1.9;
@@ -490,7 +458,7 @@ export async function startSimulation(
       errLine.visible = false;
     }
 
-    earthGroup.rotation.y = earthRotationAngle(t);
+    planetGroup.rotation.y = angularSpeed * t;
 
     const sd = sunDirection(t);
     sunGroup.position.set(sd.x, sd.y, sd.z).multiplyScalar(SUN_DISTANCE);
@@ -506,9 +474,9 @@ export async function startSimulation(
     const now = performance.now();
     if (now - lastHUDTime >= 100) {
       lastHUDTime = now;
-      const trueGeo  = worldToGeo(truePos, t);
-      const estGeo   = estValid ? worldToGeo(est, t) : null;
-      const errorKm  = estValid ? est.distanceTo(truePos) * KM_PER_UNIT : null;
+      const trueGeo = worldToGeo(truePos, t, planet);
+      const estGeo  = estValid ? worldToGeo(est, t, planet) : null;
+      const errorKm = estValid ? est.distanceTo(truePos) * KM_PER_UNIT : null;
       onFrameData({
         visibleSats:  visibleSats.map((s) => ({ index: s.index, elevationDeg: s.elevation * 180 / Math.PI })),
         distancesKm:  distances.map((d) => d * KM_PER_UNIT),
@@ -543,7 +511,7 @@ export async function startSimulation(
       renderer.dispose();
     },
     setGeoTarget(lat: number, lon: number) {
-      manualTargetLocal = geoToLocal(lat, lon);
+      manualTargetLocal = geoToLocal(lat, lon, sceneRadius, lonOffset);
     },
   };
 }

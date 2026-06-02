@@ -1,4 +1,4 @@
-# GPS Simulator — Claude Instructions
+# Celestia — Claude Instructions
 
 - 개발 서버(npm run dev, vite 등)를 자동으로 실행하지 않는다. UI 확인이 필요하면 사용자에게 직접 실행을 요청한다.
 
@@ -43,7 +43,7 @@ src/
 규칙:
 - 같은 레이어 내 다른 Slice를 직접 import하지 않는다.
 - 하위 레이어(shared → entities → features → widgets → pages → app)를 건너뛰어 참조하지 않는다.
-- Slice의 공개 인터페이스는 `index.js`(Public API)로만 노출한다. 내부 경로 직접 import 금지.
+- Slice의 공개 인터페이스는 `index.ts`(Public API)로만 노출한다. 내부 경로 직접 import 금지.
 
 ## **컨텍스트 관리**
 

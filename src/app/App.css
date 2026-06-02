@@ -166,6 +166,23 @@
   background: rgba(255,255,255,0.12);
 }
 
+.ctrl-group select {
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 4px;
+  color: #99aabb;
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.ctrl-group select option {
+  background: #0a0e14;
+  color: #99aabb;
+}
+
 .ctrl-group button {
   background: rgba(255,255,255,0.07);
   border: 1px solid rgba(255,255,255,0.15);

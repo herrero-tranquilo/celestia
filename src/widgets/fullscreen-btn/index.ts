@@ -1,1 +1,1 @@
-export { default } from './ui/FullscreenBtn.js';
+export { default } from './ui/FullscreenBtn.tsx';

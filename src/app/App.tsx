@@ -1,6 +1,8 @@
 import { useState, useRef, useCallback, type MutableRefObject } from 'react';
 import type { FrameData, SimHandle } from '@/widgets/simulation-canvas';
 import SimCanvas from '@/widgets/simulation-canvas';
+import { EARTH } from '@/entities/planet';
+import type { PlanetConfig } from '@/entities/planet';
 import HUD from '@/widgets/hud';
 import Controls from '@/widgets/controls';
 import TitleBadge from '@/widgets/title-badge';
@@ -9,6 +11,7 @@ import FullscreenBtn from '@/widgets/fullscreen-btn';
 import './App.css';
 
 export default function App() {
+  const [planet,     setPlanet]          = useState<PlanetConfig>(EARTH);
   const [noiseLevel, setNoiseLevelState] = useState(0);
   const [timeScale,  setTimeScaleState]  = useState(1);
   const [autoTarget, setAutoTargetState] = useState(true);
@@ -34,6 +37,7 @@ export default function App() {
   return (
     <div className="app">
       <SimCanvas
+        planet={planet}
         noiseLevelRef={noiseLevelRef}
         timeScaleRef={timeScaleRef}
         autoTargetRef={autoTargetRef}
@@ -44,12 +48,12 @@ export default function App() {
       <TitleBadge frameData={frameData} />
       <HUD frameData={frameData} />
       <Controls
+        planet={planet}
         noiseLevel={noiseLevel}
         timeScale={timeScale}
-        autoTarget={autoTarget}
+        setPlanet={setPlanet}
         setNoiseLevel={setNoiseLevel}
         setTimeScale={setTimeScale}
-        setAutoTarget={setAutoTarget}
         onGeoTarget={handleGeoTarget}
       />
       <Legend />

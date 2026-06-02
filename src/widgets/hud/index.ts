@@ -1,1 +1,1 @@
-export { default } from './ui/HUD.jsx';
+export { default } from './ui/HUD.tsx';

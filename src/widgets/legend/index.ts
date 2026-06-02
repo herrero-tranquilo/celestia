@@ -1,1 +1,1 @@
-export { default } from './ui/Legend.jsx';
+export { default } from './ui/Legend.tsx';

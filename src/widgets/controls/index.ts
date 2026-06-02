@@ -1,1 +1,1 @@
-export { default } from './ui/Controls.jsx';
+export { default } from './ui/Controls.tsx';

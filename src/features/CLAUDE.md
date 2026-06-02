@@ -10,7 +10,7 @@
 <feature>/
 ├── lib/      # 순수 로직
 ├── ui/       # 기능 전용 UI (필요 시)
-└── index.js  # Public API
+└── index.ts  # Public API
 ```
 
 **추가 기준** — 재사용되는 기능만 여기에 둔다.

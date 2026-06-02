@@ -4,14 +4,15 @@
 
 **현재 entity 목록**
 - `satellite/` — GPS 위성: CelesTrak TLE fetch·파싱, `{ inc, raan, phase, speed }` 궤도 요소
+- `planet/` — 행성 설정: `PlanetConfig` 타입, Earth·Mars 프리셋, `makeSyntheticOrbits` 팩토리
 
 **구조**
 ```
 <entity>/
 ├── api/      # 외부 데이터 fetch·파싱
-├── model/    # 도메인 상태·로직 (필요 시)
+├── model/    # 도메인 상태·로직
 ├── ui/       # 엔티티 표현 컴포넌트 (필요 시)
-└── index.js  # Public API
+└── index.ts  # Public API
 ```
 
 **금지**
