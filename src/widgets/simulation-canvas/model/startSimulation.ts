@@ -60,11 +60,19 @@ interface NaturalSatSystem {
 interface PlanetSatScene {
   config:      PlanetConfig;
   offset:      THREE.Vector3;
+  tiltGroup:   THREE.Group;   // 황도 기준 틸트 그룹 (모든 행성 오브젝트의 부모)
+  spinGroup:   THREE.Group;   // 자전 그룹
   artificial?: ArtificialSatSystem;
   natural?:    NaturalSatSystem;
 }
 
 const PLANET_SPACING = 900;
+
+// 태양 방향을 황도면(XZ)에 투영
+function eclipticDir(t: number): THREE.Vector3 {
+  const sd = sunDirection(t);
+  return new THREE.Vector3(sd.x, 0, sd.z).normalize();
+}
 
 // ─── 메인 진입점 ─────────────────────────────────────────────
 export async function startSimulation(
@@ -112,24 +120,24 @@ export async function startSimulation(
 
   // ── 정적 씬 오브젝트 ──────────────────────────────────────
   const sunLight   = addLights(scene);
-  const initialDir = sunDirection(t);
-  sunLight.position.set(initialDir.x, initialDir.y, initialDir.z).multiplyScalar(SUN_DISTANCE);
+  const dir0       = eclipticDir(t);
+  sunLight.position.copy(dir0).multiplyScalar(SUN_DISTANCE);
 
   createStarField(scene);
-  const sunGroup = createSun(scene, initialDir);
+  const sunGroup = createSun(scene, dir0);
 
-  const planetGroupMap = new Map<string, THREE.Group>();
-  for (const p of planets) {
-    const pos   = planetPositions.get(p.name)!;
-    const group = createPlanet(scene, p);
-    group.position.copy(pos);
-    planetGroupMap.set(p.name, group);
-    createEquatorLine(scene, p.sceneRadius, pos);
-  }
-
-  // ── 행성별 위성 씬 ────────────────────────────────────────
+  // ── 행성별 씬 구성 ────────────────────────────────────────
   const planetSatScenes: PlanetSatScene[] = planets.map((p, i) => {
     const offset = planetPositions.get(p.name)!;
+
+    // tiltGroup: 황도 기준 자전축 기울기 적용
+    const { tiltGroup, spinGroup } = createPlanet(p);
+    tiltGroup.position.copy(offset);
+    tiltGroup.rotation.z = p.axialTilt;
+    scene.add(tiltGroup);
+
+    // 적도선은 tiltGroup 자식 (tilted, 자전 불필요)
+    createEquatorLine(tiltGroup, p.sceneRadius);
 
     let artificial: ArtificialSatSystem | undefined;
     if (p.artificialSatellites) {
@@ -138,14 +146,14 @@ export async function startSimulation(
       const kmPerUnit = p.radiusKm / p.sceneRadius;
       const colors    = makeSatColors(orbits.length);
       const hex       = colors.map(c => `#${c.toString(16).padStart(6, '0')}`);
-      const { trueMesh, estMesh } = createReceiverMeshes(scene);
-      const { errGeo, errLine }   = createErrorLine(scene);
+      const { trueMesh, estMesh } = createReceiverMeshes(tiltGroup);
+      const { errGeo, errLine }   = createErrorLine(tiltGroup);
       artificial = {
         orbits, orbitR, kmPerUnit, colors, hex,
-        orbitLines:   createOrbitLines(scene, orbitR, orbits, colors, offset),
-        satMeshes:    createSatelliteMeshes(scene, orbits, colors),
-        rangeSpheres: createRangeSpheres(scene, orbits, colors),
-        signalLines:  createSignalLines(scene, orbits, colors),
+        orbitLines:   createOrbitLines(tiltGroup, orbitR, orbits, colors, new THREE.Vector3()),
+        satMeshes:    createSatelliteMeshes(tiltGroup, orbits, colors),
+        rangeSpheres: createRangeSpheres(tiltGroup, orbits, colors),
+        signalLines:  createSignalLines(tiltGroup, orbits, colors),
         trueMesh, estMesh, errGeo, errLine,
       };
     }
@@ -154,17 +162,17 @@ export async function startSimulation(
     if (p.naturalSatellites) {
       natural = {
         configs: p.naturalSatellites,
-        meshes:  createNaturalSatMeshes(scene, p.naturalSatellites),
+        meshes:  createNaturalSatMeshes(tiltGroup, p.naturalSatellites),
       };
     }
 
-    return { config: p, offset, artificial, natural };
+    return { config: p, offset, tiltGroup, spinGroup, artificial, natural };
   });
 
   let activeSatScene = planetSatScenes.find(s => s.config.name === initialActivePlanet.name)!;
   let manualTargetLocal: THREE.Vector3 | null = null;
 
-  // 초기 활성 행성 외 artificial 시뮬 오브젝트 숨기기
+  // 초기 활성 행성 외 시뮬 오브젝트 숨기기
   for (const pss of planetSatScenes) {
     if (pss === activeSatScene || !pss.artificial) continue;
     const a = pss.artificial;
@@ -196,12 +204,13 @@ export async function startSimulation(
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObject(
-      planetGroupMap.get(activeSatScene.config.name)!.userData.hitTarget, false,
+      activeSatScene.tiltGroup.userData.hitTarget, false,
     )[0];
     if (!hit) return;
     const { angularSpeed, sceneRadius } = activeSatScene.config;
-    manualTargetLocal = hit.point.clone().sub(activeSatScene.offset)
-      .normalize().multiplyScalar(sceneRadius)
+    // hit.point는 월드 좌표 → tiltGroup 로컬 좌표로 변환
+    const localHit = activeSatScene.tiltGroup.worldToLocal(hit.point.clone());
+    manualTargetLocal = localHit.normalize().multiplyScalar(sceneRadius)
       .applyAxisAngle(Y_AXIS, -angularSpeed * t);
     onTargetSet();
   }
@@ -217,18 +226,19 @@ export async function startSimulation(
     const simDt = dt * getTimeScale();
     t += simDt;
 
-    // 모든 행성의 인공위성 + 자연위성 위치 업데이트
+    // 모든 행성 자전 + 위성 위치 업데이트
     for (const pss of planetSatScenes) {
+      pss.spinGroup.rotation.y = pss.config.angularSpeed * t;
+
       pss.artificial?.orbits.forEach((orbit, i) => {
         const local = satPosition(pss.artificial!.orbitR, orbit, t);
-        pss.artificial!.satMeshes[i].position.copy(local.clone().add(pss.offset));
+        pss.artificial!.satMeshes[i].position.copy(local);
         pss.artificial!.satMeshes[i].rotation.x += dt * 1.4;
         pss.artificial!.satMeshes[i].rotation.y += dt * 1.9;
       });
 
       pss.natural?.configs.forEach((cfg, i) => {
-        const local = naturalSatPosition(cfg, t);
-        pss.natural!.meshes[i].position.copy(local.clone().add(pss.offset));
+        pss.natural!.meshes[i].position.copy(naturalSatPosition(cfg, t));
       });
     }
 
@@ -237,7 +247,7 @@ export async function startSimulation(
     if (art) {
       const localSatPos  = art.orbits.map(orbit => satPosition(art.orbitR, orbit, t));
       const localTruePos = getTargetPosition(t);
-      art.trueMesh.position.copy(localTruePos.clone().add(activeSatScene.offset));
+      art.trueMesh.position.copy(localTruePos);
 
       const visibleSats     = getVisibleSatellites(localSatPos, localTruePos);
       const visibleLocalPos = visibleSats.map(s => s.pos);
@@ -249,23 +259,17 @@ export async function startSimulation(
         art.rangeSpheres[i].visible = isVisible;
         art.signalLines[i].visible  = isVisible;
         if (!isVisible) return;
-        art.rangeSpheres[i].position.copy(local.clone().add(activeSatScene.offset));
+        art.rangeSpheres[i].position.copy(local);
         art.rangeSpheres[i].scale.setScalar(distances[vi]);
-        art.signalLines[i].geometry.setFromPoints([
-          local.clone().add(activeSatScene.offset),
-          localTruePos.clone().add(activeSatScene.offset),
-        ]);
+        art.signalLines[i].geometry.setFromPoints([local, localTruePos]);
       });
 
       const est      = visibleSats.length >= 4 ? trilaterate3D(visibleLocalPos, distances) : null;
       const estValid = est && isFinite(est.x) && isFinite(est.y) && isFinite(est.z);
       if (estValid) {
-        art.estMesh.position.copy(est.clone().add(activeSatScene.offset));
+        art.estMesh.position.copy(est);
         art.estMesh.visible = true;
-        art.errGeo.setFromPoints([
-          localTruePos.clone().add(activeSatScene.offset),
-          est.clone().add(activeSatScene.offset),
-        ]);
+        art.errGeo.setFromPoints([localTruePos, est]);
         art.errLine.visible = est.distanceTo(localTruePos) > 0.5;
       } else {
         art.estMesh.visible = false;
@@ -292,13 +296,10 @@ export async function startSimulation(
       }
     }
 
-    for (const [name, group] of planetGroupMap) {
-      group.rotation.y = planets.find(p => p.name === name)!.angularSpeed * t;
-    }
-
-    const sd = sunDirection(t);
-    sunGroup.position.set(sd.x, sd.y, sd.z).multiplyScalar(SUN_DISTANCE);
-    sunLight.position.set(sd.x, sd.y, sd.z).multiplyScalar(SUN_DISTANCE);
+    // 태양을 황도면(XZ)에 고정
+    const dir = eclipticDir(t);
+    sunGroup.position.copy(dir).multiplyScalar(SUN_DISTANCE);
+    sunLight.position.copy(dir).multiplyScalar(SUN_DISTANCE);
 
     controls.update();
     renderer.render(scene, camera);
@@ -332,7 +333,6 @@ export async function startSimulation(
       const newSatScene = planetSatScenes.find(s => s.config.name === newPlanet.name);
       if (!newSatScene || newSatScene === activeSatScene) return;
 
-      // 이전 행성의 시뮬 오브젝트 숨기기
       const prevArt = activeSatScene.artificial;
       if (prevArt) {
         prevArt.rangeSpheres.forEach(m => { m.visible = false; });
@@ -346,7 +346,6 @@ export async function startSimulation(
       activeSatScene = newSatScene;
       manualTargetLocal = null;
 
-      // 새 행성의 수신기 표시
       if (activeSatScene.artificial) {
         activeSatScene.artificial.trueMesh.visible = true;
       }

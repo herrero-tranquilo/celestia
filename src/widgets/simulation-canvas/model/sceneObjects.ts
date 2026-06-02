@@ -69,29 +69,37 @@ export function createSun(scene: THREE.Scene, dir: { x: number; y: number; z: nu
   return sunGroup;
 }
 
-export function createPlanet(scene: THREE.Scene, planet: PlanetConfig): THREE.Group {
+export interface PlanetGroups {
+  tiltGroup: THREE.Group;  // 황도 기준 축 기울기 적용 (rotation.z = axialTilt)
+  spinGroup: THREE.Group;  // 자전 (rotation.y = angularSpeed * t)
+}
+
+// 반환된 tiltGroup을 scene에 추가하고 position/rotation을 설정하는 것은 호출자 책임
+export function createPlanet(planet: PlanetConfig): PlanetGroups {
   const { sceneRadius, modelUrl } = planet;
-  const planetGroup = new THREE.Group();
-  scene.add(planetGroup);
+
+  const tiltGroup = new THREE.Group();
+  const spinGroup = new THREE.Group();
+  tiltGroup.add(spinGroup);
 
   const sphere = new THREE.Mesh(
     new THREE.SphereGeometry(sceneRadius, 64, 64),
     new THREE.MeshPhongMaterial({ color: 0x1155aa, emissive: 0x001022, specular: 0x336688, shininess: 20 }),
   );
-  planetGroup.add(sphere);
-  planetGroup.userData.hitTarget = sphere;
+  spinGroup.add(sphere);
+  tiltGroup.userData.hitTarget = sphere;
 
   const grid = new THREE.Mesh(
     new THREE.SphereGeometry(sceneRadius + 0.4, 20, 16),
     new THREE.MeshBasicMaterial({ color: 0x224466, wireframe: true, transparent: true, opacity: 0.12 }),
   );
-  planetGroup.add(grid);
+  spinGroup.add(grid);
 
   const atmosphere = new THREE.Mesh(
     new THREE.SphereGeometry(sceneRadius * 1.07, 32, 32),
     new THREE.MeshPhongMaterial({ color: 0x3366ff, transparent: true, opacity: 0.06, side: THREE.BackSide }),
   );
-  planetGroup.add(atmosphere);
+  spinGroup.add(atmosphere);
 
   if (modelUrl) {
     new GLTFLoader().load(modelUrl, (gltf) => {
@@ -108,18 +116,15 @@ export function createPlanet(scene: THREE.Scene, planet: PlanetConfig): THREE.Gr
       sphere.visible     = false;
       grid.visible       = false;
       atmosphere.visible = false;
-      planetGroup.add(model);
+      spinGroup.add(model);
     }, undefined, (err) => console.warn('planet model 로드 실패', err));
   }
 
-  return planetGroup;
+  return { tiltGroup, spinGroup };
 }
 
-export function createEquatorLine(
-  scene: THREE.Scene,
-  sceneRadius: number,
-  position: THREE.Vector3,
-): void {
+// 적도선은 tiltGroup의 자식으로 추가 (tilt 적용, 자전 불필요)
+export function createEquatorLine(parent: THREE.Object3D, sceneRadius: number): void {
   const pts = [];
   for (let u = 0; u <= 2 * Math.PI + 0.01; u += 0.02)
     pts.push(new THREE.Vector3(Math.cos(u), 0, Math.sin(u)));
@@ -128,6 +133,5 @@ export function createEquatorLine(
     new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
   );
   line.scale.setScalar(sceneRadius * 1.01);
-  line.position.copy(position);
-  scene.add(line);
+  parent.add(line);
 }

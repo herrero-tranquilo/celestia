@@ -28,7 +28,7 @@ export function naturalSatPosition(config: NaturalSatelliteConfig, t: number): T
 }
 
 export function createNaturalSatMeshes(
-  scene: THREE.Scene,
+  parent: THREE.Object3D,
   configs: NaturalSatelliteConfig[],
 ): THREE.Mesh[] {
   return configs.map(config => {
@@ -36,13 +36,13 @@ export function createNaturalSatMeshes(
       new THREE.SphereGeometry(config.sceneRadius, 24, 24),
       new THREE.MeshPhongMaterial({ color: config.color, shininess: 5 }),
     );
-    scene.add(mesh);
+    parent.add(mesh);
     return mesh;
   });
 }
 
 export function createOrbitLines(
-  scene: THREE.Scene,
+  parent: THREE.Object3D,
   orbitR: number,
   orbits: SatelliteOrbit[],
   colors: number[],
@@ -56,13 +56,13 @@ export function createOrbitLines(
       new THREE.BufferGeometry().setFromPoints(pts),
       new THREE.LineBasicMaterial({ color: colors[i], transparent: true, opacity: 0.18 }),
     );
-    scene.add(line);
+    parent.add(line);
     return line;
   });
 }
 
 export function createSatelliteMeshes(
-  scene: THREE.Scene,
+  parent: THREE.Object3D,
   orbits: SatelliteOrbit[],
   colors: number[],
 ): THREE.Mesh[] {
@@ -73,13 +73,13 @@ export function createSatelliteMeshes(
         color: colors[i], emissive: colors[i], emissiveIntensity: 0.7, shininess: 80,
       }),
     );
-    scene.add(m);
+    parent.add(m);
     return m;
   });
 }
 
 export function createRangeSpheres(
-  scene: THREE.Scene,
+  parent: THREE.Object3D,
   orbits: SatelliteOrbit[],
   colors: number[],
 ): THREE.Mesh[] {
@@ -91,13 +91,13 @@ export function createRangeSpheres(
         side: THREE.DoubleSide, depthWrite: false,
       }),
     );
-    scene.add(m);
+    parent.add(m);
     return m;
   });
 }
 
 export function createSignalLines(
-  scene: THREE.Scene,
+  parent: THREE.Object3D,
   orbits: SatelliteOrbit[],
   colors: number[],
 ): THREE.Line[] {
@@ -106,12 +106,12 @@ export function createSignalLines(
     const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
       color: colors[i], transparent: true, opacity: 0.4,
     }));
-    scene.add(line);
+    parent.add(line);
     return line;
   });
 }
 
-export function createReceiverMeshes(scene: THREE.Scene): { trueMesh: THREE.Mesh; estMesh: THREE.Mesh } {
+export function createReceiverMeshes(parent: THREE.Object3D): { trueMesh: THREE.Mesh; estMesh: THREE.Mesh } {
   const trueMesh = new THREE.Mesh(
     new THREE.SphereGeometry(1.5, 16, 16),
     new THREE.MeshPhongMaterial({ color: 0x00ff88, emissive: 0x00cc55, emissiveIntensity: 1.0 }),
@@ -120,23 +120,23 @@ export function createReceiverMeshes(scene: THREE.Scene): { trueMesh: THREE.Mesh
     new THREE.SphereGeometry(1.5, 16, 16),
     new THREE.MeshPhongMaterial({ color: 0xff3333, emissive: 0xcc1111, emissiveIntensity: 1.0 }),
   );
-  scene.add(trueMesh);
-  scene.add(estMesh);
+  parent.add(trueMesh);
+  parent.add(estMesh);
   return { trueMesh, estMesh };
 }
 
-export function createErrorLine(scene: THREE.Scene): { errGeo: THREE.BufferGeometry; errLine: THREE.Line } {
+export function createErrorLine(parent: THREE.Object3D): { errGeo: THREE.BufferGeometry; errLine: THREE.Line } {
   const errGeo  = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
   const errLine = new THREE.Line(errGeo, new THREE.LineBasicMaterial({
     color: 0xffee00, transparent: true, opacity: 0.85,
   }));
-  scene.add(errLine);
+  parent.add(errLine);
   return { errGeo, errLine };
 }
 
-export function removeObjects(scene: THREE.Scene, objects: (THREE.Mesh | THREE.Line)[]): void {
+export function removeObjects(parent: THREE.Object3D, objects: (THREE.Mesh | THREE.Line)[]): void {
   for (const obj of objects) {
-    scene.remove(obj);
+    parent.remove(obj);
     obj.geometry.dispose();
   }
 }
