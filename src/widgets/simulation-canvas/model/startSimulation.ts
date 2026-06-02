@@ -39,15 +39,17 @@ export interface SimCallbacks {
 }
 
 export interface SimHandle {
-  dispose: () => void;
+  dispose:      () => void;
   setGeoTarget: (lat: number, lon: number) => void;
+  switchPlanet: (planet: PlanetConfig) => void;
 }
 
-const SUN_R        = 350;
-const SUN_DISTANCE = 2300;
-const MOON_R       = 14;
-const MOON_ORBIT_R = 430;
-const Y_AXIS       = new THREE.Vector3(0, 1, 0);
+const PLANET_SPACING = 900;
+const SUN_R          = 350;
+const SUN_DISTANCE   = 2300;
+const MOON_R         = 14;
+const MOON_ORBIT_R   = 430;
+const Y_AXIS         = new THREE.Vector3(0, 1, 0);
 
 function computeInitialSimTime() {
   const J2000_UTC = Date.UTC(2000, 0, 1, 12, 0, 0);
@@ -195,7 +197,7 @@ function createPlanet(scene: THREE.Scene, planet: PlanetConfig) {
   return planetGroup;
 }
 
-function createEquatorLine(scene: THREE.Scene, sceneRadius: number) {
+function createEquatorLine(scene: THREE.Scene, sceneRadius: number, position: THREE.Vector3) {
   const pts = [];
   for (let u = 0; u <= 2 * Math.PI + 0.01; u += 0.02)
     pts.push(new THREE.Vector3(Math.cos(u), 0, Math.sin(u)));
@@ -204,6 +206,7 @@ function createEquatorLine(scene: THREE.Scene, sceneRadius: number) {
     new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
   );
   line.scale.setScalar(sceneRadius * 1.01);
+  line.position.copy(position);
   scene.add(line);
 }
 
@@ -223,15 +226,23 @@ function satPosition(orbitR: number, orbit: SatelliteOrbit, t: number) {
   return orbitPoint(orbitR, orbit.inc, orbit.raan, orbit.phase + orbit.speed * t);
 }
 
-function createOrbitLines(scene: THREE.Scene, orbitR: number, ORBITS: SatelliteOrbit[], SAT_COLORS: number[]) {
-  ORBITS.forEach((orbit, i) => {
+function createOrbitLines(
+  scene: THREE.Scene,
+  orbitR: number,
+  ORBITS: SatelliteOrbit[],
+  SAT_COLORS: number[],
+  offset: THREE.Vector3,
+): THREE.Line[] {
+  return ORBITS.map((orbit, i) => {
     const pts = [];
     for (let u = 0; u <= 2 * Math.PI + 0.01; u += 0.03)
-      pts.push(orbitPoint(orbitR, orbit.inc, orbit.raan, u));
-    scene.add(new THREE.Line(
+      pts.push(orbitPoint(orbitR, orbit.inc, orbit.raan, u).add(offset));
+    const line = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(pts),
       new THREE.LineBasicMaterial({ color: SAT_COLORS[i], transparent: true, opacity: 0.18 }),
-    ));
+    );
+    scene.add(line);
+    return line;
   });
 }
 
@@ -296,9 +307,16 @@ function createErrorLine(scene: THREE.Scene): { errGeo: THREE.BufferGeometry; er
   return { errGeo, errLine };
 }
 
+function removeObjects(scene: THREE.Scene, objects: (THREE.Mesh | THREE.Line)[]) {
+  for (const obj of objects) {
+    scene.remove(obj);
+    obj.geometry.dispose();
+  }
+}
+
 // ─── 위치 헬퍼 ───────────────────────────────────────────────
-function worldToGeo(worldPos: THREE.Vector3, t: number, planet: PlanetConfig): GeoCoords {
-  const ef  = worldPos.clone().applyAxisAngle(Y_AXIS, -planet.angularSpeed * t);
+function worldToGeo(localPos: THREE.Vector3, t: number, planet: PlanetConfig): GeoCoords {
+  const ef  = localPos.clone().applyAxisAngle(Y_AXIS, -planet.angularSpeed * t);
   const r   = ef.length();
   const lat = Math.asin(THREE.MathUtils.clamp(ef.y / r, -1, 1)) * (180 / Math.PI);
   const lon = (Math.atan2(ef.z, ef.x) * (180 / Math.PI) + planet.lonOffset + 180) % 360 - 180;
@@ -328,23 +346,42 @@ function formatUTC(t: number): string {
        + `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`;
 }
 
+function makeSatColors(count: number) {
+  return Array.from({ length: count }, (_, i) =>
+    new THREE.Color().setHSL(i / count, 0.9, 0.6).getHex(),
+  );
+}
+
 // ─── 메인 진입점 ─────────────────────────────────────────────
 export async function startSimulation(
   canvas: HTMLCanvasElement,
-  planet: PlanetConfig,
+  planets: PlanetConfig[],
+  initialActivePlanet: PlanetConfig,
   { getNoise, getTimeScale, getAutoTarget, onFrameData, onTargetSet }: SimCallbacks,
 ): Promise<SimHandle> {
-  const { sceneRadius, radiusKm, angularSpeed, lonOffset, constellation } = planet;
-  const KM_PER_UNIT = radiusKm / sceneRadius;
-  const ORBIT_R     = Math.round(constellation.orbitRadiusKm / radiusKm * sceneRadius);
-
-  const ORBITS = (await constellation.fetchOrbits?.()) ?? constellation.makeSyntheticOrbits();
-  const SAT_COUNT  = ORBITS.length;
-  const SAT_COLORS = Array.from({ length: SAT_COUNT }, (_, i) =>
-    new THREE.Color().setHSL(i / SAT_COUNT, 0.9, 0.6).getHex(),
+  // 행성별 씬 위치 (X축으로 배열)
+  const planetPositions = new Map<string, THREE.Vector3>(
+    planets.map((p, i) => [p.name, new THREE.Vector3(i * PLANET_SPACING, 0, 0)]),
   );
-  const SAT_HEX = SAT_COLORS.map(c => `#${c.toString(16).padStart(6, '0')}`);
 
+  const orbitCache = new Map<string, SatelliteOrbit[]>();
+
+  // 활성 행성 상태 (가변)
+  let activePlanet    = initialActivePlanet;
+  let activePlanetPos = (planetPositions.get(activePlanet.name) ?? new THREE.Vector3()).clone();
+  let { sceneRadius, radiusKm, angularSpeed, lonOffset, constellation } = activePlanet;
+  let KM_PER_UNIT = radiusKm / sceneRadius;
+  let ORBIT_R     = Math.round(constellation.orbitRadiusKm / radiusKm * sceneRadius);
+
+  const initialOrbits = (await initialActivePlanet.constellation.fetchOrbits?.()) ?? initialActivePlanet.constellation.makeSyntheticOrbits();
+  orbitCache.set(initialActivePlanet.name, initialOrbits);
+
+  let ORBITS     = initialOrbits;
+  let SAT_COUNT  = ORBITS.length;
+  let SAT_COLORS = makeSatColors(SAT_COUNT);
+  let SAT_HEX    = SAT_COLORS.map(c => `#${c.toString(16).padStart(6, '0')}`);
+
+  // 렌더러 / 씬 / 카메라
   const w0 = canvas.clientWidth  || 800;
   const h0 = canvas.clientHeight || 600;
 
@@ -356,13 +393,14 @@ export async function startSimulation(
 
   const scene  = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, w0 / h0, 1, 8000);
-  camera.position.set(0, 280, 660);
+  camera.position.set(activePlanetPos.x, activePlanetPos.y + 280, activePlanetPos.z + 660);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.minDistance   = 160;
   controls.maxDistance   = 3600;
+  controls.target.copy(activePlanetPos);
 
   const clock = new THREE.Clock();
   let t = computeInitialSimTime();
@@ -372,21 +410,31 @@ export async function startSimulation(
   sunLight.position.set(initialDir.x, initialDir.y, initialDir.z).multiplyScalar(SUN_DISTANCE);
 
   createStarField(scene);
-  const sunGroup    = createSun(scene, initialDir);
-  const planetGroup = createPlanet(scene, planet);
-  createEquatorLine(scene, sceneRadius);
-  const moon         = createMoon(scene);
-  createOrbitLines(scene, ORBIT_R, ORBITS, SAT_COLORS);
-  const satMeshes    = createSatelliteMeshes(scene, ORBITS, SAT_COLORS);
-  const rangeSpheres = createRangeSpheres(scene, ORBITS, SAT_COLORS);
-  const signalLines  = createSignalLines(scene, ORBITS, SAT_COLORS);
+  const sunGroup = createSun(scene, initialDir);
+  const moon     = createMoon(scene);
+
+  // 모든 행성 그룹을 각자의 위치에 배치
+  const planetGroupMap = new Map<string, THREE.Group>();
+  for (const p of planets) {
+    const pos   = planetPositions.get(p.name)!;
+    const group = createPlanet(scene, p);
+    group.position.copy(pos);
+    planetGroupMap.set(p.name, group);
+    createEquatorLine(scene, p.sceneRadius, pos);
+  }
+
+  // 활성 행성의 위성 시스템 (행성 전환 시 교체)
+  let orbitLines   = createOrbitLines(scene, ORBIT_R, ORBITS, SAT_COLORS, activePlanetPos);
+  let satMeshes    = createSatelliteMeshes(scene, ORBITS, SAT_COLORS);
+  let rangeSpheres = createRangeSpheres(scene, ORBITS, SAT_COLORS);
+  let signalLines  = createSignalLines(scene, ORBITS, SAT_COLORS);
   const { trueMesh, estMesh } = createReceiverMeshes(scene);
   const { errGeo, errLine }   = createErrorLine(scene);
 
   let manualTargetLocal: THREE.Vector3 | null = null;
 
   function getDefaultPosition(t_val: number) {
-    return geoToLocal(planet.defaultLat, planet.defaultLon, sceneRadius, lonOffset)
+    return geoToLocal(activePlanet.defaultLat, activePlanet.defaultLon, sceneRadius, lonOffset)
       .applyAxisAngle(Y_AXIS, angularSpeed * t_val);
   }
 
@@ -403,9 +451,11 @@ export async function startSimulation(
     );
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObject(planetGroup.userData.hitTarget, false)[0];
+    const activePlanetGroup = planetGroupMap.get(activePlanet.name)!;
+    const hit = raycaster.intersectObject(activePlanetGroup.userData.hitTarget, false)[0];
     if (!hit) return;
-    manualTargetLocal = hit.point.clone().normalize().multiplyScalar(sceneRadius)
+    const localHit = hit.point.clone().sub(activePlanetPos);
+    manualTargetLocal = localHit.normalize().multiplyScalar(sceneRadius)
       .applyAxisAngle(Y_AXIS, -angularSpeed * t);
     onTargetSet();
   }
@@ -420,52 +470,70 @@ export async function startSimulation(
     const simDt = dt * getTimeScale();
     t += simDt;
 
-    const satPos = ORBITS.map((orbit, i) => {
-      const pos = satPosition(ORBIT_R, orbit, t);
-      satMeshes[i].position.copy(pos);
+    // 위성 시뮬레이션 (로컬 좌표 기준, 렌더링은 offset 적용)
+    const localSatPos = ORBITS.map((orbit, i) => {
+      const local = satPosition(ORBIT_R, orbit, t);
+      satMeshes[i].position.copy(local.clone().add(activePlanetPos));
       satMeshes[i].rotation.x += dt * 1.4;
       satMeshes[i].rotation.y += dt * 1.9;
-      return pos;
+      return local;
     });
 
-    const truePos     = getTargetPosition(t);
-    const visibleSats = getVisibleSatellites(satPos, truePos);
-    const visiblePos  = visibleSats.map((s) => s.pos);
-    const distances   = computePseudoranges(visiblePos, truePos, getNoise());
-    trueMesh.position.copy(truePos);
+    const localTruePos = getTargetPosition(t);
+    trueMesh.position.copy(localTruePos.clone().add(activePlanetPos));
 
-    satPos.forEach((sp, i) => {
+    const visibleSats     = getVisibleSatellites(localSatPos, localTruePos);
+    const visibleLocalPos = visibleSats.map((s) => s.pos);
+    const distances       = computePseudoranges(visibleLocalPos, localTruePos, getNoise());
+
+    localSatPos.forEach((local, i) => {
       const vi        = visibleSats.findIndex((s) => s.index === i);
       const isVisible = vi !== -1;
       rangeSpheres[i].visible = isVisible;
       signalLines[i].visible  = isVisible;
       if (!isVisible) return;
-      rangeSpheres[i].position.copy(sp);
+      rangeSpheres[i].position.copy(local.clone().add(activePlanetPos));
       rangeSpheres[i].scale.setScalar(distances[vi]);
-      signalLines[i].geometry.setFromPoints([sp, truePos]);
+      signalLines[i].geometry.setFromPoints([
+        local.clone().add(activePlanetPos),
+        localTruePos.clone().add(activePlanetPos),
+      ]);
     });
 
-    const est      = visibleSats.length >= 4 ? trilaterate3D(visiblePos, distances) : null;
+    const est      = visibleSats.length >= 4 ? trilaterate3D(visibleLocalPos, distances) : null;
     const estValid = est && isFinite(est.x) && isFinite(est.y) && isFinite(est.z);
     if (estValid) {
-      estMesh.position.copy(est);
+      estMesh.position.copy(est.clone().add(activePlanetPos));
       estMesh.visible = true;
-      const err = est.distanceTo(truePos);
-      errGeo.setFromPoints([truePos, est]);
+      const err = est.distanceTo(localTruePos);
+      errGeo.setFromPoints([
+        localTruePos.clone().add(activePlanetPos),
+        est.clone().add(activePlanetPos),
+      ]);
       errLine.visible = err > 0.5;
     } else {
       estMesh.visible = false;
       errLine.visible = false;
     }
 
-    planetGroup.rotation.y = angularSpeed * t;
+    // 모든 행성 자전
+    for (const [name, group] of planetGroupMap) {
+      const p = planets.find(p => p.name === name)!;
+      group.rotation.y = p.angularSpeed * t;
+    }
 
     const sd = sunDirection(t);
     sunGroup.position.set(sd.x, sd.y, sd.z).multiplyScalar(SUN_DISTANCE);
     sunLight.position.set(sd.x, sd.y, sd.z).multiplyScalar(SUN_DISTANCE);
 
+    // 달은 항상 지구(첫 번째 행성) 공전
+    const earthPos = planetPositions.get(planets[0].name)!;
     const md = moonDirection(t);
-    moon.position.set(md.x * MOON_ORBIT_R, md.y * MOON_ORBIT_R, md.z * MOON_ORBIT_R);
+    moon.position.set(
+      earthPos.x + md.x * MOON_ORBIT_R,
+      earthPos.y + md.y * MOON_ORBIT_R,
+      earthPos.z + md.z * MOON_ORBIT_R,
+    );
     moon.rotation.y += simDt * 0.00008;
 
     controls.update();
@@ -474,9 +542,9 @@ export async function startSimulation(
     const now = performance.now();
     if (now - lastHUDTime >= 100) {
       lastHUDTime = now;
-      const trueGeo = worldToGeo(truePos, t, planet);
-      const estGeo  = estValid ? worldToGeo(est, t, planet) : null;
-      const errorKm = estValid ? est.distanceTo(truePos) * KM_PER_UNIT : null;
+      const trueGeo = worldToGeo(localTruePos, t, activePlanet);
+      const estGeo  = estValid ? worldToGeo(est, t, activePlanet) : null;
+      const errorKm = estValid ? est.distanceTo(localTruePos) * KM_PER_UNIT : null;
       onFrameData({
         visibleSats:  visibleSats.map((s) => ({ index: s.index, elevationDeg: s.elevation * 180 / Math.PI })),
         distancesKm:  distances.map((d) => d * KM_PER_UNIT),
@@ -512,6 +580,52 @@ export async function startSimulation(
     },
     setGeoTarget(lat: number, lon: number) {
       manualTargetLocal = geoToLocal(lat, lon, sceneRadius, lonOffset);
+    },
+    switchPlanet(newPlanet: PlanetConfig) {
+      if (newPlanet.name === activePlanet.name) return;
+
+      // 구 위성 시스템 제거
+      removeObjects(scene, [...orbitLines, ...satMeshes, ...rangeSpheres, ...signalLines]);
+      orbitLines = []; satMeshes = []; rangeSpheres = []; signalLines = [];
+      trueMesh.visible = false;
+      estMesh.visible  = false;
+      errLine.visible  = false;
+
+      // 활성 행성 상태 업데이트
+      const prevPlanetPos = activePlanetPos.clone();
+      activePlanet    = newPlanet;
+      activePlanetPos = (planetPositions.get(newPlanet.name) ?? new THREE.Vector3()).clone();
+      ({ sceneRadius, radiusKm, angularSpeed, lonOffset, constellation } = activePlanet);
+      KM_PER_UNIT = radiusKm / sceneRadius;
+      ORBIT_R     = Math.round(constellation.orbitRadiusKm / radiusKm * sceneRadius);
+      manualTargetLocal = null;
+
+      // 카메라를 새 행성 위치로 이동
+      const delta = activePlanetPos.clone().sub(prevPlanetPos);
+      camera.position.add(delta);
+      controls.target.copy(activePlanetPos);
+
+      // 궤도 데이터 로드 후 새 위성 시스템 생성
+      const buildSatSystem = async () => {
+        let newOrbits = orbitCache.get(newPlanet.name);
+        if (!newOrbits) {
+          newOrbits = (await newPlanet.constellation.fetchOrbits?.()) ?? newPlanet.constellation.makeSyntheticOrbits();
+          orbitCache.set(newPlanet.name, newOrbits);
+        }
+
+        ORBITS     = newOrbits;
+        SAT_COUNT  = ORBITS.length;
+        SAT_COLORS = makeSatColors(SAT_COUNT);
+        SAT_HEX    = SAT_COLORS.map(c => `#${c.toString(16).padStart(6, '0')}`);
+
+        orbitLines   = createOrbitLines(scene, ORBIT_R, ORBITS, SAT_COLORS, activePlanetPos);
+        satMeshes    = createSatelliteMeshes(scene, ORBITS, SAT_COLORS);
+        rangeSpheres = createRangeSpheres(scene, ORBITS, SAT_COLORS);
+        signalLines  = createSignalLines(scene, ORBITS, SAT_COLORS);
+        trueMesh.visible = true;
+      };
+
+      buildSatSystem();
     },
   };
 }

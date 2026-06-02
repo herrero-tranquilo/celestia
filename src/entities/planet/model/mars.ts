@@ -15,7 +15,7 @@ export const MARS: PlanetConfig = {
   angularSpeed: MARS_ANGULAR_SPEED,
   lonOffset:    0,
   axialTilt:    25.19 * Math.PI / 180,
-  modelUrl:     undefined,
+  modelUrl:     '/mars.glb',
   defaultLat:   0,
   defaultLon:   0,
   constellation: {
