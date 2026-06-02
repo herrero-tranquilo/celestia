@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { SatelliteOrbit } from '@/entities/satellite';
 import type { NaturalSatelliteConfig } from '@/entities/planet';
 
@@ -37,6 +38,14 @@ export function createNaturalSatMeshes(
       new THREE.MeshPhongMaterial({ color: config.color, shininess: 5 }),
     );
     parent.add(mesh);
+
+    const div = document.createElement('div');
+    div.textContent = config.name;
+    div.className = 'planet-label';
+    const label = new CSS2DObject(div);
+    label.position.set(0, config.sceneRadius * 1.6, 0);
+    mesh.add(label);
+
     return mesh;
   });
 }
