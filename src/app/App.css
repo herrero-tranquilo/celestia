@@ -44,7 +44,26 @@
   font-family: 'Courier New', monospace;
   font-size: 13px;
   white-space: nowrap;
-  pointer-events: none;
+}
+
+.title-badge-date {
+  cursor: pointer;
+}
+
+.title-badge-date:hover {
+  color: #ffffff;
+  text-decoration: underline dotted;
+}
+
+.title-badge-input {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(170, 212, 255, 0.4);
+  border-radius: 4px;
+  color: #aad4ff;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  padding: 1px 4px;
+  color-scheme: dark;
 }
 
 /* ─── HUD ────────────────────────────────────────────── */

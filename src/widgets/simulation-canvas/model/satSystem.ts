@@ -9,6 +9,10 @@ export function makeSatColors(count: number): number[] {
   );
 }
 
+export function satColorsToHex(colors: number[]): string[] {
+  return colors.map(c => `#${c.toString(16).padStart(6, '0')}`);
+}
+
 function orbitPoint(orbitR: number, inc: number, raan: number, u: number): THREE.Vector3 {
   const [ci, si] = [Math.cos(inc), Math.sin(inc)];
   const [cr, sr] = [Math.cos(raan), Math.sin(raan)];

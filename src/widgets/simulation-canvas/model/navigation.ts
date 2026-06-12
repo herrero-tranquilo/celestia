@@ -5,9 +5,15 @@ import type { GeoCoords } from './types.js';
 
 export const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
+const J2000_UTC = Date.UTC(2000, 0, 1, 12, 0, 0);
+
+/** UTC Date → 시뮬레이터 시간 t (formatUTC의 역변환) */
+export function simTimeFromDate(date: Date): number {
+  return (date.getTime() - J2000_UTC) / 1000 + GMST_J2000_S;
+}
+
 export function computeInitialSimTime(): number {
-  const J2000_UTC = Date.UTC(2000, 0, 1, 12, 0, 0);
-  return (Date.now() - J2000_UTC) / 1000 + GMST_J2000_S;
+  return simTimeFromDate(new Date());
 }
 
 export function worldToGeo(localPos: THREE.Vector3, t: number, planet: PlanetConfig): GeoCoords {
@@ -38,7 +44,6 @@ export function computePseudoranges(
 }
 
 export function formatUTC(t: number): string {
-  const J2000_UTC = Date.UTC(2000, 0, 1, 12, 0, 0);
   const d   = new Date(J2000_UTC + (t - GMST_J2000_S) * 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} `

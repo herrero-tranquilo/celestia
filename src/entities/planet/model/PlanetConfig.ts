@@ -28,6 +28,7 @@ export interface PlanetConfig {
   orbitAngularSpeed: number;  // 공전 각속도 (rad/s)
   orbitPhase?: number;        // 초기 공전 위상 (rad), 기본값 0
   modelUrl?: string;
+  dotColor?: number;          // 원거리 점 표시 색상 (기본 0xffffff)
   defaultLat: number;
   defaultLon: number;
   artificialSatellites?: SatelliteConstellation;

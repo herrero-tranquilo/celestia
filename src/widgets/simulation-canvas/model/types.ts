@@ -13,7 +13,7 @@ export interface FrameData {
   distancesKm:  number[];
   satCount:     number;
   satHex:       string[];
-  trueGeo:      GeoCoords;
+  trueGeo:      GeoCoords | null; // 인공위성 없는 행성에서는 null
   estGeo:       GeoCoords | null;
   errorKm:      number | null;
   utcStr:       string;
@@ -31,5 +31,6 @@ export interface SimCallbacks {
 export interface SimHandle {
   dispose:      () => void;
   setGeoTarget: (lat: number, lon: number) => void;
+  setSimDate:   (date: Date) => void;
   switchPlanet: (planet: import('@/entities/planet').PlanetConfig) => void;
 }

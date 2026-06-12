@@ -6,8 +6,10 @@ import {
   computePseudoranges,
   formatUTC,
   computeInitialSimTime,
+  simTimeFromDate,
 } from './navigation.js';
 import { geoToLocal } from './geoToLocal.js';
+import { GMST_J2000_S } from '@/shared/config/constants.js';
 import type { PlanetConfig } from '@/entities/planet';
 
 const MOCK_PLANET = { angularSpeed: 7.272e-5, lonOffset: 92.44 } as PlanetConfig;
@@ -128,5 +130,28 @@ describe('computeInitialSimTime', () => {
 
   it('J2000(2000년) 이후의 양수 값이다', () => {
     expect(computeInitialSimTime()).toBeGreaterThan(0);
+  });
+});
+
+describe('simTimeFromDate', () => {
+  it('J2000 정오는 t = GMST_J2000_S를 반환한다', () => {
+    const t = simTimeFromDate(new Date(Date.UTC(2000, 0, 1, 12, 0, 0)));
+    expect(t).toBeCloseTo(GMST_J2000_S, 6);
+  });
+
+  it('formatUTC와 라운드트립이 성립한다', () => {
+    const date = new Date(Date.UTC(2027, 1, 19, 6, 30, 0));
+    expect(formatUTC(simTimeFromDate(date))).toBe('2027-02-19 06:30:00 UTC');
+  });
+
+  it('하루 차이는 t 기준 86400초 차이다', () => {
+    const d1 = new Date(Date.UTC(2026, 5, 12));
+    const d2 = new Date(Date.UTC(2026, 5, 13));
+    expect(simTimeFromDate(d2) - simTimeFromDate(d1)).toBeCloseTo(86400, 6);
+  });
+
+  it('computeInitialSimTime과 일관된다 (현재 시각 기준)', () => {
+    const now = new Date();
+    expect(simTimeFromDate(now)).toBeCloseTo(computeInitialSimTime(), 0);
   });
 });

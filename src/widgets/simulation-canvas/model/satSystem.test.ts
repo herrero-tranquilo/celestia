@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { satPosition, makeSatColors, naturalSatPosition } from './satSystem.js';
+import { satPosition, makeSatColors, satColorsToHex, naturalSatPosition } from './satSystem.js';
 import type { SatelliteOrbit } from '@/entities/satellite';
 import type { NaturalSatelliteConfig } from '@/entities/planet';
 
@@ -112,5 +112,21 @@ describe('makeSatColors', () => {
   it('서로 다른 위성에 서로 다른 색상을 부여한다', () => {
     const colors = makeSatColors(6);
     expect(new Set(colors).size).toBe(colors.length);
+  });
+});
+
+describe('satColorsToHex', () => {
+  it('#rrggbb 형식 문자열로 변환한다', () => {
+    expect(satColorsToHex([0xff0000, 0x00ff00])).toEqual(['#ff0000', '#00ff00']);
+  });
+
+  it('작은 값은 0으로 패딩한다', () => {
+    expect(satColorsToHex([0xff])).toEqual(['#0000ff']);
+    expect(satColorsToHex([0x0])).toEqual(['#000000']);
+  });
+
+  it('입력 개수와 출력 개수가 같다', () => {
+    expect(satColorsToHex(makeSatColors(24))).toHaveLength(24);
+    expect(satColorsToHex([])).toHaveLength(0);
   });
 });

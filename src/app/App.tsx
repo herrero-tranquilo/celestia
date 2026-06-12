@@ -33,6 +33,9 @@ export default function App() {
     simHandleRef.current?.setGeoTarget(lat, lon);
     setAutoTarget(false);
   }, [setAutoTarget]);
+  const handleSetDate = useCallback((date: Date) => {
+    simHandleRef.current?.setSimDate(date);
+  }, []);
 
   return (
     <div className="app">
@@ -46,7 +49,7 @@ export default function App() {
         onTargetSet={handleTargetSet}
         onSimReady={handleSimReady}
       />
-      <TitleBadge frameData={frameData} />
+      <TitleBadge frameData={frameData} onSetDate={handleSetDate} />
       <HUD
         frameData={frameData}
         planet={planet}

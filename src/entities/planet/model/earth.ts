@@ -9,9 +9,11 @@ import {
 } from '@/shared/config/constants.js';
 import { fetchGpsOrbits } from '@/entities/satellite';
 import { makeSyntheticOrbits } from './makeSyntheticOrbits.js';
+import { orbitPhaseFromMeanLongitude } from './orbitPhase.js';
 import type { PlanetConfig } from './PlanetConfig.js';
 
-const EARTH_ORBIT_ANGULAR_SPEED = (2 * Math.PI) / (365.25 * 24 * 3600); // 365.25일 공전 주기
+const EARTH_ORBIT_ANGULAR_SPEED  = (2 * Math.PI) / (365.25 * 24 * 3600); // 365.25일 공전 주기
+const EARTH_MEAN_LONGITUDE_J2000 = 100.46457166; // J2000 평균 황경 (°, JPL 근사 궤도 요소)
 const MOON_ANGULAR_SPEED        = (2 * Math.PI) / (27.32  * 24 * 3600); // 27.32일 공전 주기
 
 export const EARTH: PlanetConfig = {
@@ -23,7 +25,9 @@ export const EARTH: PlanetConfig = {
   axialTilt:     23.44 * Math.PI / 180,
   orbitRadiusAU:      1.0,
   orbitAngularSpeed:  EARTH_ORBIT_ANGULAR_SPEED,
+  orbitPhase:         orbitPhaseFromMeanLongitude(EARTH_MEAN_LONGITUDE_J2000, EARTH_ORBIT_ANGULAR_SPEED),
   modelUrl:      '/earth.glb',
+  dotColor:      0x9ecfff, // 창백한 푸른 점
   defaultLat:   37.57,
   defaultLon:   126.98,
   artificialSatellites: {
