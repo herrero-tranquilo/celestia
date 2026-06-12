@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { EARTH, MARS, type PlanetConfig } from '@/entities/planet';
+import type { PlanetConfig } from '@/entities/planet';
 
 const TIME_MIN  = 1;
 const TIME_MAX  = 86400;
 
-const PLANETS: PlanetConfig[] = [EARTH, MARS];
-
 type GeoState = 'idle' | 'loading' | 'error';
 
 interface Props {
+  planets:      PlanetConfig[];
   planet:       PlanetConfig;
   timeScale:    number;
   setPlanet:    (p: PlanetConfig) => void;
@@ -16,7 +15,7 @@ interface Props {
   onGeoTarget:  (lat: number, lon: number) => void;
 }
 
-export default function Controls({ planet, timeScale, setPlanet, setTimeScale, onGeoTarget }: Props) {
+export default function Controls({ planets, planet, timeScale, setPlanet, setTimeScale, onGeoTarget }: Props) {
   const clampTime = (v: number) => Math.min(Math.max(Math.round(v), TIME_MIN), TIME_MAX);
 
   const [geoState, setGeoState] = useState<GeoState>('idle');
@@ -46,9 +45,9 @@ export default function Controls({ planet, timeScale, setPlanet, setTimeScale, o
         <label>PLANET</label>
         <select
           value={planet.name}
-          onChange={(e) => setPlanet(PLANETS.find(p => p.name === e.target.value) ?? EARTH)}
+          onChange={(e) => setPlanet(planets.find(p => p.name === e.target.value) ?? planet)}
         >
-          {PLANETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+          {planets.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
         </select>
       </div>
 

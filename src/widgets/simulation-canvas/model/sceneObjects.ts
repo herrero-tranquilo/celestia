@@ -93,7 +93,9 @@ export function createPlanet(planet: PlanetConfig): PlanetGroups {
 
   const sphere = new THREE.Mesh(
     new THREE.SphereGeometry(sceneRadius, 64, 64),
-    new THREE.MeshPhongMaterial({ color: 0x1155aa, emissive: 0x001022, specular: 0x336688, shininess: 20 }),
+    new THREE.MeshPhongMaterial({
+      color: planet.color ?? 0x1155aa, emissive: 0x001022, specular: 0x336688, shininess: 20,
+    }),
   );
   spinGroup.add(sphere);
   tiltGroup.userData.hitTarget = sphere;

@@ -57,6 +57,7 @@ export default function App() {
         setNoiseLevel={setNoiseLevel}
       />
       <Controls
+        planets={SOLAR_SYSTEM.planets}
         planet={planet}
         timeScale={timeScale}
         setPlanet={setPlanet}

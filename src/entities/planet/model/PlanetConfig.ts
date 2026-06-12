@@ -28,6 +28,7 @@ export interface PlanetConfig {
   orbitAngularSpeed: number;  // 공전 각속도 (rad/s)
   orbitPhase?: number;        // 초기 공전 위상 (rad), 기본값 0
   modelUrl?: string;
+  color?: number;             // 구체 폴백 색상 — 모델 로드 전/실패 시 (기본 0x1155aa)
   dotColor?: number;          // 원거리 점 표시 색상 (기본 0xffffff)
   defaultLat: number;
   defaultLon: number;

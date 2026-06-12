@@ -3,6 +3,9 @@ import { orbitPhaseFromMeanLongitude } from './orbitPhase.js';
 import { GMST_J2000_S } from '@/shared/config/constants.js';
 import { EARTH } from './earth.js';
 import { MARS } from './mars.js';
+import { MERCURY } from './mercury.js';
+import { VENUS } from './venus.js';
+import { JUPITER } from './jupiter.js';
 
 const TWO_PI = 2 * Math.PI;
 
@@ -36,6 +39,32 @@ describe('행성 orbitPhase 캘리브레이션', () => {
   it('화성은 J2000 시점에 평균 황경 355.45°에 있다', () => {
     const angle = orbitAngleAt(MARS.orbitAngularSpeed, MARS.orbitPhase ?? 0, GMST_J2000_S);
     expect(angle * 180 / Math.PI).toBeCloseTo(355.44656795, 6);
+  });
+
+  it('수성은 J2000 시점에 평균 황경 252.25°에 있다', () => {
+    const angle = orbitAngleAt(MERCURY.orbitAngularSpeed, MERCURY.orbitPhase ?? 0, GMST_J2000_S);
+    expect(angle * 180 / Math.PI).toBeCloseTo(252.25032350, 6);
+  });
+
+  it('금성은 J2000 시점에 평균 황경 181.98°에 있다', () => {
+    const angle = orbitAngleAt(VENUS.orbitAngularSpeed, VENUS.orbitPhase ?? 0, GMST_J2000_S);
+    expect(angle * 180 / Math.PI).toBeCloseTo(181.97909950, 6);
+  });
+
+  it('목성은 J2000 시점에 평균 황경 34.40°에 있다', () => {
+    const angle = orbitAngleAt(JUPITER.orbitAngularSpeed, JUPITER.orbitPhase ?? 0, GMST_J2000_S);
+    expect(angle * 180 / Math.PI).toBeCloseTo(34.39644051, 6);
+  });
+
+  it('공전 주기가 실제값과 일치한다 (수성 87.97일, 금성 224.70일, 목성 4332.59일)', () => {
+    const periodDays = (w: number) => 2 * Math.PI / w / 86400;
+    expect(periodDays(MERCURY.orbitAngularSpeed)).toBeCloseTo(87.97, 2);
+    expect(periodDays(VENUS.orbitAngularSpeed)).toBeCloseTo(224.70, 2);
+    expect(periodDays(JUPITER.orbitAngularSpeed)).toBeCloseTo(4332.59, 2);
+  });
+
+  it('금성은 역행 자전한다 (angularSpeed < 0)', () => {
+    expect(VENUS.angularSpeed).toBeLessThan(0);
   });
 
   it('J2000 시점 지구-화성 각도차가 실제값(약 105°)과 일치한다', () => {

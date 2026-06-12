@@ -1,5 +1,5 @@
 import { SUN_RADIUS_KM, SUN_SCENE_RADIUS } from '@/shared/config/constants.js';
-import { EARTH, MARS } from '@/entities/planet';
+import { MERCURY, VENUS, EARTH, MARS, JUPITER } from '@/entities/planet';
 import type { StarConfig } from './StarConfig.js';
 import type { StarSystemConfig } from './StarSystemConfig.js';
 
@@ -14,5 +14,5 @@ export const SUN: StarConfig = {
 export const SOLAR_SYSTEM: StarSystemConfig = {
   name: 'Solar System',
   star: SUN,
-  planets: [EARTH, MARS],
+  planets: [MERCURY, VENUS, EARTH, MARS, JUPITER], // 태양 거리 순
 };
