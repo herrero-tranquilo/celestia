@@ -15,7 +15,7 @@ export const MERCURY: PlanetConfig = {
   orbitRadiusAU:      0.387,
   orbitAngularSpeed:  MERCURY_ORBIT_ANGULAR_SPEED,
   orbitPhase:         orbitPhaseFromMeanLongitude(MERCURY_MEAN_LONGITUDE_J2000, MERCURY_ORBIT_ANGULAR_SPEED),
-  modelUrl:      '/mercury.glb',
+  modelUrl:      `${import.meta.env.BASE_URL}mercury.glb`,
   color:         0x8c8c94, // 모델 로드 전/실패 시 폴백: 회색 암석
   dotColor:      0xc9c9cf,
   defaultLat:   0,

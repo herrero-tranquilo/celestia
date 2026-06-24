@@ -15,7 +15,7 @@ export const VENUS: PlanetConfig = {
   orbitRadiusAU:      0.723,
   orbitAngularSpeed:  VENUS_ORBIT_ANGULAR_SPEED,
   orbitPhase:         orbitPhaseFromMeanLongitude(VENUS_MEAN_LONGITUDE_J2000, VENUS_ORBIT_ANGULAR_SPEED),
-  modelUrl:      '/venus.glb',
+  modelUrl:      `${import.meta.env.BASE_URL}venus.glb`,
   color:         0xd9b27c, // 폴백: 황갈색 구름
   dotColor:      0xffe9b8,
   defaultLat:   0,

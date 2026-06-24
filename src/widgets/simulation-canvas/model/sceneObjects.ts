@@ -48,7 +48,7 @@ export function createSun(scene: THREE.Scene): THREE.Group {
     color: 0xffb347, size: 5, transparent: true, opacity: 0.55, depthWrite: false,
   })));
 
-  new GLTFLoader().load('/sun_3d_model.glb', (gltf) => {
+  new GLTFLoader().load(`${import.meta.env.BASE_URL}sun_3d_model.glb`, (gltf) => {
     const model = gltf.scene;
     const box   = new THREE.Box3().setFromObject(model);
     const size  = box.getSize(new THREE.Vector3()).length();

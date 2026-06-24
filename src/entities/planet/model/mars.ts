@@ -20,7 +20,7 @@ export const MARS: PlanetConfig = {
   orbitRadiusAU:      1.524,
   orbitAngularSpeed:  MARS_ORBIT_ANGULAR_SPEED,
   orbitPhase:         orbitPhaseFromMeanLongitude(MARS_MEAN_LONGITUDE_J2000, MARS_ORBIT_ANGULAR_SPEED),
-  modelUrl:      '/mars.glb',
+  modelUrl:      `${import.meta.env.BASE_URL}mars.glb`,
   dotColor:      0xff9d6f, // 붉은 점
   defaultLat:   0,
   defaultLon:   0,

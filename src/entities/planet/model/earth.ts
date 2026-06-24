@@ -26,7 +26,7 @@ export const EARTH: PlanetConfig = {
   orbitRadiusAU:      1.0,
   orbitAngularSpeed:  EARTH_ORBIT_ANGULAR_SPEED,
   orbitPhase:         orbitPhaseFromMeanLongitude(EARTH_MEAN_LONGITUDE_J2000, EARTH_ORBIT_ANGULAR_SPEED),
-  modelUrl:      '/earth.glb',
+  modelUrl:      `${import.meta.env.BASE_URL}earth.glb`,
   dotColor:      0x9ecfff, // 창백한 푸른 점
   defaultLat:   37.57,
   defaultLon:   126.98,

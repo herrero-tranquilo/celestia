@@ -8,7 +8,7 @@ export const SUN: StarConfig = {
   radiusKm: SUN_RADIUS_KM,
   sceneRadius: SUN_SCENE_RADIUS,
   color: 0xfff1b8,
-  modelUrl: '/sun_3d_model.glb',
+  modelUrl: `${import.meta.env.BASE_URL}sun_3d_model.glb`,
 };
 
 export const SOLAR_SYSTEM: StarSystemConfig = {

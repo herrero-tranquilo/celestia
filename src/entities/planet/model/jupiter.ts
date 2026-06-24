@@ -18,7 +18,7 @@ export const JUPITER: PlanetConfig = {
   orbitRadiusAU:      5.204,
   orbitAngularSpeed:  JUPITER_ORBIT_ANGULAR_SPEED,
   orbitPhase:         orbitPhaseFromMeanLongitude(JUPITER_MEAN_LONGITUDE_J2000, JUPITER_ORBIT_ANGULAR_SPEED),
-  modelUrl:      '/jupiter.glb',
+  modelUrl:      `${import.meta.env.BASE_URL}jupiter.glb`,
   color:         0xc8a06e, // 폴백: 갈색 줄무늬 톤
   dotColor:      0xffd9a0,
   defaultLat:   0,
